@@ -1,0 +1,16 @@
+services:
+  report:
+    build: .
+    image: auto-report
+    # .env không bắt buộc: thiếu file thì dùng giá trị mặc định trong main.py
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      # Lấy file Excel, biểu đồ, lịch sử và log ra máy thật
+      - ./output:/app/output
+    # Chạy ngay một lần khi khởi động, sau đó mỗi ngày lúc REPORT_TIME
+    command: ["python", "main.py", "schedule", "--run-now"]
+    restart: unless-stopped
