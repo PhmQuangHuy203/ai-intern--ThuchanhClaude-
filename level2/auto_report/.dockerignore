@@ -5,3 +5,10 @@ __pycache__/
 .pytest_cache/
 output/
 .env
+# Tài liệu và cấu hình Claude/Docker không cần khi chạy
+.claude/
+CLAUDE.md
+REPORT.md
+Dockerfile
+docker-compose.yml
+.env.example
