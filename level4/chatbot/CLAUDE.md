@@ -1,0 +1,64 @@
+# CLAUDE.md – level4/chatbot
+
+Bài Level 3 của đề ("Chatbot nội bộ"), lưu ở thư mục `level4/`: chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương, giờ làm, wifi, chấm công…) bằng model phân loại intent tự train. Không gọi API LLM bên ngoài. Kế hoạch đầy đủ nằm trong `C:\Users\Admin\.claude\plans\l-p-k-ho-ch-cho-ancient-reddy-of-e4312983-7f18-4e02-80b2-9d22b7a020f5.md`.
+
+Dự án này tách riêng khỏi `../../level3/weather_forecast/`. Không sửa hay xóa gì trong `weather_forecast`.
+
+## Lệnh (chạy từ `level4/chatbot/`, mọi thứ trong Docker)
+
+```bash
+# Cách mentor chấm
+docker compose run --rm train                     # train, ghi models/, reports/ (kể cả reports/MODEL_REPORT.md)
+docker compose up app                             # Gradio ở http://localhost:7860
+
+# Phát triển (service dev và notebook thuộc profile "dev"; `run` tự bật profile)
+docker compose run --rm dev pytest -q
+docker compose run --rm dev python train.py       # như service train nhưng ghi MODEL_REPORT.md ở thư mục gốc
+docker compose run --rm dev python train_baseline.py   # chỉ baseline
+docker compose run --rm dev python bot.py         # hội thoại thử trên terminal
+docker compose run --rm dev python dataset.py     # kiểm tra dữ liệu, in kết quả chia train/test
+docker compose --profile dev up notebook          # Jupyter Lab ở http://localhost:8888
+```
+
+- `dev` và `notebook` mount cả thư mục, nên sửa code không cần build lại.
+- `train` và `app` chạy code **nằm trong image**: sau khi sửa `.py` phải `docker compose build`. Chỉ `data/`, `models/`, `reports/`, `logs/` được mount.
+- Từ Git Bash, lệnh có `-w /app/...` cần thêm `MSYS_NO_PATHCONV=1` ở đầu.
+
+## Docker
+
+- `Dockerfile` multi-stage: `builder` (cài vào venv `/opt/venv`, torch lấy từ index CPU) → `runtime` (image `intent-chatbot`, cho `train` và `app`) → `dev` (thêm `requirements-dev.txt`: pytest, jupyter; image `intent-chatbot-dev`).
+- `requirements.txt` là thư viện chạy; `requirements-dev.txt` là thư viện test/notebook. Đổi một trong hai file thì phải build lại.
+- Service `train` ghi `MODEL_REPORT.md` vào `reports/` (biến `MODEL_REPORT_PATH`), vì thư mục gốc trong container không được mount. Bản `MODEL_REPORT.md` ở thư mục gốc (bản nộp bài) được sinh bằng `dev python train.py`.
+
+## Cấu trúc (module để phẳng ở gốc, giống level 2)
+
+- `config.py`: đường dẫn, `SEED`, `TEST_SIZE`, `CV_FOLDS`, ngưỡng (`DEFAULT_THRESHOLD`, `THRESHOLD_OVERRIDE` đọc từ env `THRESHOLD`), yêu cầu tối thiểu của dữ liệu.
+- `data/intents.json`: 12 intent, mỗi intent gồm `tag`, `patterns` (18 câu, có câu không dấu, viết tắt, sai chính tả), `responses` (2–3 câu) và `followups` (trả lời câu nối tiếp theo từ khóa).
+- `data/oos.txt`: câu ngoài phạm vi. Chỉ dùng để chọn ngưỡng và đánh giá việc hỏi lại, không dùng để train.
+- `preprocess.py`: `normalize` (NFC, chữ thường, bỏ ký tự đặc biệt), `remove_accents`, `normalize_no_accents`, `tokenize` (pyvi), `preprocess`.
+- `dataset.py`: `load_intents`, `validate_intents`, `to_xy` (bỏ câu trùng trước khi chia), `split_data` (80/20, stratify, seed), `load_oos`.
+- `evaluate.py`: hàm dùng chung cho mọi model: `evaluate`, `score_model`, `cross_val_proba` (xác suất out-of-fold), `threshold_table` / `choose_threshold`, `save_confusion_matrix`, `save_loss_curve`, `save_json`.
+- `train_baseline.py`: `build_vectorizer` (`word` / `char` / `char_noaccent`), `build_pipeline` (TF-IDF + LogisticRegression C=10).
+- `train_mlp.py`: `MLPConfig`, `CONFIGS` (4 cấu hình), `MLPClassifier` (giao diện giống scikit-learn: `fit`, `predict_proba`, `classes_`; `save` / `load` thành `mlp.pt` + `mlp.json` + `mlp_vectorizer.joblib`).
+- `train.py`: entrypoint. Với mỗi ứng viên: CV 5-fold trên train → fit toàn bộ train → đo trên test (chỉ báo cáo); MLP vẽ thêm loss curve (validation tách từ train). Chọn model theo CV macro-F1, chọn ngưỡng, ghi `models/best.json`, `reports/metrics.json`, PNG và `MODEL_REPORT.md`.
+- `bot.py`: `IntentBot` (`from_models`, `predict`, `reply(text, ctx)`); ngữ cảnh `last_intent` nằm trong `ctx` của từng phiên; câu chưa hiểu ghi vào `logs/unknown.csv`.
+- `app.py`: Gradio Blocks, mỗi phiên một `gr.State`. Gradio được ghim `<6` vì dùng `Chatbot(type="messages")`.
+- `notebooks/train.ipynb`: bản trình bày (EDA, baseline, loss curve, confusion matrix). Notebook gọi lại các hàm ở trên và không ghi vào `models/`.
+- `.claude/`: skill `train-eval`, subagent `ml-reviewer` (chỉ đọc) và `test-writer` (chỉ ghi `tests/`).
+- `models/`, `reports/`, `logs/`: chứa kết quả sinh ra, đã git-ignore (chỉ giữ `.gitkeep`).
+
+## Tiến độ
+
+1. [x] Ngày 6: dữ liệu, tiền xử lý, chia train/test, Docker `dev`, test
+2. [x] Ngày 7: baseline TF-IDF + LogisticRegression → `train_baseline.py`, `evaluate.py`
+3. [x] Ngày 8–9: MLP PyTorch, thử 4 cấu hình, loss curve → `train_mlp.py`, `train.py`
+4. [x] Ngày 10: `bot.py`, `app.py` (Gradio), skill `/train-eval`, subagent `ml-reviewer`, `test-writer`
+5. [x] Ngày 11: Dockerfile multi-stage + torch CPU, service `train` và `app`, `MODEL_REPORT.md`, `REPORT.md`, `README.md`
+
+Đã chạy `ml-reviewer`, `/train-eval` và `test-writer` (2026-12-14), kết quả ở `REPORT.md` mục 6.1–6.3; test thêm nằm ở `tests/test_*_extra.py`. Còn lại: quyết định có xử lý các rủi ro ở mục 6.1 và các hành vi đáng ngờ của `bot.py` ở mục 6.3 hay không.
+
+## Quy tắc
+
+- Chỉ fit vectorizer, scaler và model trên tập **train**. Không chọn model, cấu hình, số epoch hay ngưỡng dựa trên tập test.
+- Cố định seed (`config.SEED`) cho mọi bước có yếu tố ngẫu nhiên.
+- Comment, docstring, log và tên test viết bằng tiếng Việt.

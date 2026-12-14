@@ -1,0 +1,91 @@
+"""Test cho dataset.py: dữ liệu thật đạt yêu cầu đề bài và cách chia tập đúng."""
+import math
+from collections import Counter
+
+import config
+from dataset import load_intents, load_oos, split_data, to_xy, validate_intents
+from preprocess import normalize, remove_accents
+
+
+def _intent(tag, n_pat=15, n_res=2):
+    return {
+        "tag": tag,
+        "patterns": [f"câu {tag} số {i}" for i in range(n_pat)],
+        "responses": [f"trả lời {i}" for i in range(n_res)],
+    }
+
+
+# ---- Dữ liệu thật trong data/ ----
+
+def test_intents_that_hop_le_theo_de_bai():
+    assert validate_intents(load_intents()) == []
+
+
+def test_moi_intent_co_cau_khong_dau():
+    # Đề bài yêu cầu thêm câu không dấu để bot hiểu người gõ không dấu
+    for it in load_intents():
+        khong_dau = [p for p in it["patterns"] if remove_accents(p) == p]
+        assert len(khong_dau) >= 3, it["tag"]
+
+
+def test_oos_khong_trung_cau_mau():
+    mau = {normalize(p) for it in load_intents() for p in it["patterns"]}
+    oos = load_oos()
+    assert len(oos) >= 20
+    assert not mau & {normalize(c) for c in oos}
+
+
+# ---- validate_intents ----
+
+def test_validate_bao_loi_khi_thieu_intent():
+    loi = validate_intents([_intent(f"t{i}") for i in range(3)])
+    assert any("ít nhất" in l and "intent" in l for l in loi)
+
+
+def test_validate_bao_loi_thieu_cau_mau_va_cau_tra_loi():
+    ds = [_intent(f"t{i}") for i in range(config.MIN_INTENTS)]
+    ds[0] = _intent("t0", n_pat=5)
+    ds[1] = _intent("t1", n_res=4)
+    loi = validate_intents(ds)
+    assert any("'t0'" in l for l in loi)
+    assert any("'t1'" in l for l in loi)
+
+
+def test_validate_bao_loi_tag_trung():
+    ds = [_intent(f"t{i}") for i in range(config.MIN_INTENTS)] + [_intent("t0")]
+    assert any("bị lặp" in l for l in validate_intents(ds))
+
+
+# ---- to_xy và split_data ----
+
+def test_to_xy_bo_cau_trung_sau_chuan_hoa():
+    ds = [{"tag": "a", "patterns": ["Xin chào!", "xin chào", "  "]},
+          {"tag": "b", "patterns": ["XIN CHÀO?", "tạm biệt"]}]
+    texts, labels = to_xy(ds)
+    assert texts == ["Xin chào!", "tạm biệt"]
+    assert labels == ["a", "b"]
+
+
+def test_split_80_20_co_stratify():
+    texts, labels = to_xy(load_intents())
+    sp = split_data(texts, labels)
+    # scikit-learn làm tròn LÊN kích thước tập test (216 * 0.2 = 43.2 -> 44)
+    assert len(sp.x_test) == math.ceil(len(texts) * 0.2)
+    dem_test = Counter(sp.y_test)
+    # Intent nào cũng có mặt trong tập test
+    assert set(dem_test) == set(labels)
+    # Stratify: số câu test mỗi intent chênh nhau không quá 1
+    assert max(dem_test.values()) - min(dem_test.values()) <= 1
+
+
+def test_split_khong_trung_cau_giua_train_va_test():
+    texts, labels = to_xy(load_intents())
+    sp = split_data(texts, labels)
+    train = {normalize(t) for t in sp.x_train}
+    assert not train & {normalize(t) for t in sp.x_test}
+
+
+def test_split_cung_seed_cho_cung_ket_qua():
+    texts, labels = to_xy(load_intents())
+    assert split_data(texts, labels, seed=1) == split_data(texts, labels, seed=1)
+    assert split_data(texts, labels, seed=1) != split_data(texts, labels, seed=2)

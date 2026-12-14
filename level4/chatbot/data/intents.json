@@ -1,0 +1,374 @@
+{
+  "intents": [
+    {
+      "tag": "nghi_phep",
+      "patterns": [
+        "Mỗi năm mình được nghỉ phép bao nhiêu ngày?",
+        "Thủ tục xin nghỉ phép như thế nào?",
+        "Muốn nghỉ phép thì làm đơn ở đâu?",
+        "Phép năm còn lại của em xem ở đâu?",
+        "Em muốn xin nghỉ 2 ngày tuần sau",
+        "Nghỉ phép có cần báo trước không?",
+        "Phép năm chưa dùng hết có được cộng dồn không?",
+        "Làm sao để đăng ký ngày nghỉ?",
+        "Cho mình hỏi về chế độ nghỉ phép",
+        "Xin nghỉ ốm thì cần giấy tờ gì?",
+        "nghỉ phép ntn ạ",
+        "xin nghỉ phép thì gửi cho ai",
+        "nghĩ phép năm được mấy ngày",
+        "nghi phep bao nhieu ngay 1 nam",
+        "xin nghi phep the nao",
+        "phep nam con lai xem o dau",
+        "e muốn off 1 hôm thì làm sao",
+        "đơn xin nghỉ nộp cho ai vậy"
+      ],
+      "responses": [
+        "Nhân viên chính thức có 12 ngày phép năm. Bạn tạo đơn trên phần mềm nhân sự, mục Nghỉ phép, và gửi quản lý trực tiếp duyệt.",
+        "Để nghỉ phép, bạn gửi đơn trên phần mềm nhân sự trước ít nhất 3 ngày làm việc. Số ngày phép còn lại xem ở mục Hồ sơ của tôi."
+      ],
+      "followups": {
+        "ốm": "Nghỉ ốm từ 2 ngày trở lên cần nộp giấy xác nhận của cơ sở y tế cho phòng Nhân sự.",
+        "cộng dồn": "Phép năm chưa dùng được chuyển sang quý 1 năm sau, quá hạn sẽ không được tính nữa.",
+        "thử việc": "Trong thời gian thử việc chưa có phép năm, bạn có thể nghỉ không lương khi quản lý đồng ý."
+      }
+    },
+    {
+      "tag": "luong_thuong",
+      "patterns": [
+        "Ngày nào công ty trả lương?",
+        "Lương tháng này bao giờ về?",
+        "Công ty có thưởng tháng 13 không?",
+        "Xem bảng lương chi tiết ở đâu?",
+        "Thưởng Tết được tính như thế nào?",
+        "Bao giờ được xét tăng lương?",
+        "Lương được chuyển qua ngân hàng nào?",
+        "Phiếu lương tháng trước tải ở đâu?",
+        "Lương của em bị thiếu thì hỏi ai?",
+        "Cho mình hỏi về chính sách lương thưởng",
+        "khi nào có lương vậy",
+        "bao h có lương ạ",
+        "lương thưỡng cuối năm ra sao",
+        "ngay nao tra luong",
+        "co thuong thang 13 khong",
+        "xem phieu luong o dau",
+        "luong ve chua nhi",
+        "thưởng KPI tính kiểu gì"
+      ],
+      "responses": [
+        "Lương được chuyển khoản vào ngày 5 hằng tháng; nếu trùng ngày nghỉ thì chuyển vào ngày làm việc liền trước. Phiếu lương xem trong phần mềm nhân sự, mục Lương.",
+        "Công ty trả lương ngày 5 hằng tháng. Thưởng tháng 13 và thưởng hiệu quả được xét vào cuối năm theo kết quả đánh giá."
+      ],
+      "followups": {
+        "tháng 13": "Thưởng tháng 13 tương đương một tháng lương cơ bản, tính theo số tháng làm việc trong năm.",
+        "tăng lương": "Công ty xét tăng lương mỗi năm một lần vào tháng 4, dựa trên kết quả đánh giá năng lực.",
+        "thiếu": "Nếu lương bị thiếu, bạn gửi email cho bộ phận C&B kèm phiếu lương để được kiểm tra."
+      }
+    },
+    {
+      "tag": "gio_lam_viec",
+      "patterns": [
+        "Giờ làm việc của công ty thế nào?",
+        "Mấy giờ thì bắt đầu làm việc?",
+        "Mấy giờ được về?",
+        "Buổi trưa được nghỉ bao lâu?",
+        "Công ty có làm thứ Bảy không?",
+        "Có được làm việc linh hoạt giờ giấc không?",
+        "Đi làm muộn 15 phút có sao không?",
+        "Một tuần làm mấy ngày?",
+        "Cho mình hỏi lịch làm việc trong tuần",
+        "Giờ vào làm buổi chiều là mấy giờ?",
+        "mấy h vào làm",
+        "giờ lm việc ntn",
+        "mấy giờ tan ca vậy",
+        "gio lam viec the nao",
+        "may gio duoc ve",
+        "thu bay co phai di lam khong",
+        "nghỉ trưa mấy tiếng",
+        "lịch đi làm từ thứ mấy đến thứ mấy"
+      ],
+      "responses": [
+        "Công ty làm việc từ thứ Hai đến thứ Sáu, sáng 8:30–12:00, chiều 13:00–17:30. Nghỉ trưa 1 tiếng.",
+        "Giờ làm chính thức là 8:30–17:30 từ thứ Hai đến thứ Sáu, nghỉ trưa 12:00–13:00. Bạn có thể đến muộn tối đa 30 phút và về muộn tương ứng."
+      ],
+      "followups": {
+        "thứ bảy": "Thứ Bảy công ty nghỉ, trừ khi bộ phận có lịch trực hoặc làm thêm giờ được duyệt.",
+        "chủ nhật": "Chủ nhật công ty nghỉ. Làm việc ngày Chủ nhật được tính là làm thêm giờ.",
+        "trưa": "Giờ nghỉ trưa từ 12:00 đến 13:00."
+      }
+    },
+    {
+      "tag": "wifi",
+      "patterns": [
+        "Mật khẩu wifi công ty là gì?",
+        "Wifi văn phòng tên là gì?",
+        "Làm sao kết nối wifi công ty?",
+        "Wifi bị chậm quá, báo ai?",
+        "Máy em không vào được mạng",
+        "Có wifi cho khách không?",
+        "Cho mình xin pass wifi",
+        "Laptop cá nhân có được dùng wifi nội bộ không?",
+        "Mạng công ty bị rớt liên tục",
+        "Wifi tầng 5 là mạng nào?",
+        "pass wf là gì",
+        "xin pass wifi vs",
+        "wiffi bị mất kết nối rồi",
+        "mat khau wifi la gi",
+        "ket noi wifi cong ty the nao",
+        "mạng lag quá báo ai",
+        "wifi khach la gi",
+        "pw wifi văn phòng"
+      ],
+      "responses": [
+        "Wifi nhân viên là CTY-Staff, đăng nhập bằng tài khoản email công ty. Khách dùng mạng CTY-Guest, mật khẩu dán ở quầy lễ tân.",
+        "Bạn kết nối mạng CTY-Staff và đăng nhập bằng tài khoản công ty. Nếu mạng chậm hoặc mất kết nối, hãy tạo yêu cầu trên cổng IT Helpdesk."
+      ],
+      "followups": {
+        "khách": "Mạng cho khách là CTY-Guest, mật khẩu thay đổi hằng tuần và được dán ở quầy lễ tân.",
+        "laptop cá nhân": "Laptop cá nhân chỉ dùng mạng CTY-Guest; muốn vào mạng nội bộ cần đăng ký với IT."
+      }
+    },
+    {
+      "tag": "cham_cong",
+      "patterns": [
+        "Chấm công bằng cách nào?",
+        "Quên chấm công thì phải làm sao?",
+        "Máy chấm công đặt ở đâu?",
+        "Xem bảng công tháng này ở đâu?",
+        "Hôm qua em quên quẹt thẻ",
+        "Đi công tác thì chấm công thế nào?",
+        "Chấm công trên điện thoại được không?",
+        "Bảng công của em bị sai ngày",
+        "Có cần chấm công lúc về không?",
+        "Làm sao giải trình công?",
+        "quên chấm công r",
+        "chấm cong bằng app nào",
+        "cham cong o dau",
+        "quen cham cong thi sao",
+        "xem bang cong o dau",
+        "quẹt thẻ ở đâu ạ",
+        "bảng công bị thiếu 1 ngày",
+        "chấm vân tay hay quét mặt vậy"
+      ],
+      "responses": [
+        "Bạn chấm công bằng nhận diện khuôn mặt ở máy cạnh cửa ra vào, cả lúc đến và lúc về. Bảng công xem trong phần mềm nhân sự, mục Chấm công.",
+        "Nếu quên chấm công, bạn tạo đơn giải trình công trên phần mềm nhân sự trong vòng 3 ngày để quản lý xác nhận."
+      ],
+      "followups": {
+        "công tác": "Ngày đi công tác bạn tạo đơn Công tác trên phần mềm nhân sự, không cần chấm công tại máy.",
+        "điện thoại": "Chấm công qua ứng dụng điện thoại chỉ áp dụng cho nhân viên làm việc từ xa đã được duyệt."
+      }
+    },
+    {
+      "tag": "bao_hiem",
+      "patterns": [
+        "Công ty có đóng bảo hiểm xã hội không?",
+        "Khi nào được đóng bảo hiểm?",
+        "Sổ bảo hiểm xã hội của em ở đâu?",
+        "Bảo hiểm sức khỏe của công ty gồm những gì?",
+        "Đi khám bệnh có được bảo hiểm chi trả không?",
+        "Làm thủ tục thai sản thế nào?",
+        "Thẻ bảo hiểm y tế bị mất thì làm sao?",
+        "Tỷ lệ đóng bảo hiểm là bao nhiêu?",
+        "Cho mình hỏi về chế độ bảo hiểm",
+        "Bảo hiểm thất nghiệp có không?",
+        "bhxh đóng từ khi nào",
+        "bh sức khỏe gồm gì",
+        "bảo hiễm y tế làm lại ở đâu",
+        "bao hiem xa hoi dong khi nao",
+        "che do thai san the nao",
+        "the bhyt bi mat",
+        "công ty có mua bảo hiểm cho nhân viên ko",
+        "đi khám có được claim bảo hiểm không"
+      ],
+      "responses": [
+        "Công ty đóng BHXH, BHYT, BHTN cho nhân viên từ ngày ký hợp đồng chính thức. Ngoài ra có bảo hiểm sức khỏe bổ sung khi khám chữa bệnh.",
+        "Mọi thủ tục bảo hiểm (cấp lại thẻ, thai sản, ốm đau) bạn liên hệ phòng Nhân sự, bộ phận C&B, để được hướng dẫn hồ sơ."
+      ],
+      "followups": {
+        "thai sản": "Hồ sơ thai sản gồm giấy khai sinh hoặc giấy chứng sinh của bé, nộp cho C&B trong vòng 45 ngày sau khi đi làm lại.",
+        "sức khỏe": "Bảo hiểm sức khỏe chi trả khám ngoại trú, nội trú và nha khoa cơ bản tại các bệnh viện trong danh sách bảo lãnh."
+      }
+    },
+    {
+      "tag": "dong_phuc",
+      "patterns": [
+        "Công ty có quy định đồng phục không?",
+        "Đi làm cần mặc gì?",
+        "Thứ Sáu có được mặc tự do không?",
+        "Khi nào được phát áo đồng phục?",
+        "Có được mặc quần jean đi làm không?",
+        "Áo đồng phục bị hỏng thì xin ở đâu?",
+        "Quy định trang phục công sở thế nào?",
+        "Có phải đeo thẻ nhân viên không?",
+        "Được đi dép lê lên văn phòng không?",
+        "Nhân viên mới nhận đồng phục ở đâu?",
+        "dong phuc mac ngay nao",
+        "mặc j đi làm vậy",
+        "đồng phụt phát khi nào",
+        "co duoc mac quan jean khong",
+        "quy dinh trang phuc the nao",
+        "thẻ nv có bắt buộc đeo k",
+        "xin thêm áo công ty ở đâu",
+        "dress code công ty là gì"
+      ],
+      "responses": [
+        "Từ thứ Hai đến thứ Năm mặc trang phục công sở lịch sự, thứ Sáu được mặc áo đồng phục công ty và quần jean. Luôn đeo thẻ nhân viên khi ở văn phòng.",
+        "Nhân viên mới nhận 2 áo đồng phục ở phòng Hành chính trong tuần đầu tiên. Cần thêm hoặc đổi áo, bạn liên hệ phòng Hành chính."
+      ],
+      "followups": {
+        "thứ sáu": "Thứ Sáu là ngày mặc áo đồng phục công ty, được mặc quần jean và giày thể thao.",
+        "thẻ": "Thẻ nhân viên bắt buộc đeo trong văn phòng. Mất thẻ thì báo phòng Hành chính để làm lại."
+      }
+    },
+    {
+      "tag": "phong_hop",
+      "patterns": [
+        "Làm sao để đặt phòng họp?",
+        "Phòng họp còn trống không?",
+        "Đặt phòng họp trên hệ thống nào?",
+        "Phòng họp lớn nhất chứa bao nhiêu người?",
+        "Muốn mượn máy chiếu thì làm sao?",
+        "Hủy lịch đặt phòng họp thế nào?",
+        "Phòng họp có màn hình họp online không?",
+        "Mình cần một phòng họp chiều nay",
+        "Đặt phòng họp trước bao lâu?",
+        "Phòng họp tầng 3 tên là gì?",
+        "book phòng họp ở đâu",
+        "đặt phòg họp kiểu gì",
+        "dat phong hop the nao",
+        "phong hop con trong khong",
+        "muon may chieu o dau",
+        "huy dat phong hop",
+        "cần phòng meeting 10 người",
+        "phòng họp có tivi không"
+      ],
+      "responses": [
+        "Bạn đặt phòng họp qua lịch Outlook: tạo cuộc họp và thêm phòng trong mục Rooms. Phòng nào trống sẽ hiện màu xanh.",
+        "Công ty có 4 phòng họp, lớn nhất là phòng Hà Nội (20 người, có màn hình họp online). Đặt qua lịch Outlook, cần máy chiếu thì báo phòng Hành chính."
+      ],
+      "followups": {
+        "máy chiếu": "Máy chiếu mượn ở phòng Hành chính, nhớ ghi sổ mượn và trả trong ngày.",
+        "hủy": "Để hủy, bạn mở cuộc họp trong Outlook và chọn Cancel; phòng sẽ được giải phóng ngay."
+      }
+    },
+    {
+      "tag": "tang_ca",
+      "patterns": [
+        "Làm thêm giờ được tính lương thế nào?",
+        "Tăng ca có được trả tiền không?",
+        "Đăng ký làm thêm giờ ở đâu?",
+        "Làm thêm ngày lễ được mấy lần lương?",
+        "Một tháng được làm thêm tối đa bao nhiêu giờ?",
+        "Làm thêm giờ có cần quản lý duyệt không?",
+        "OT cuối tuần tính ra sao?",
+        "Làm thêm giờ có được nghỉ bù không?",
+        "Cho mình hỏi chính sách tăng ca",
+        "Ở lại làm muộn có được tính tăng ca không?",
+        "ot tính lương ntn",
+        "tăng ka có tiền ko",
+        "tang ca tinh luong the nao",
+        "dang ky lam them gio o dau",
+        "lam them ngay le duoc bao nhieu",
+        "OT có cần đăng ký trước không",
+        "làm thêm có được nghỉ bù k",
+        "chính sách overtime ra sao"
+      ],
+      "responses": [
+        "Làm thêm giờ ngày thường được trả 150% lương giờ, cuối tuần 200%, ngày lễ 300%. Bạn cần đăng ký trên phần mềm nhân sự và được quản lý duyệt trước.",
+        "Tăng ca phải được quản lý duyệt trước trên phần mềm nhân sự thì mới được tính. Bạn có thể chọn nhận tiền hoặc nghỉ bù."
+      ],
+      "followups": {
+        "cuối tuần": "Làm thêm ngày thứ Bảy, Chủ nhật được tính 200% lương giờ.",
+        "ngày lễ": "Làm thêm ngày lễ, Tết được tính 300% lương giờ, chưa kể lương ngày lễ.",
+        "nghỉ bù": "Mỗi giờ làm thêm được đổi thành một giờ nghỉ bù, dùng trong vòng 2 tháng."
+      }
+    },
+    {
+      "tag": "lien_he_hr",
+      "patterns": [
+        "Phòng nhân sự ở tầng mấy?",
+        "Email của phòng nhân sự là gì?",
+        "Muốn gặp HR thì liên hệ ai?",
+        "Số điện thoại phòng nhân sự?",
+        "Ai phụ trách tuyển dụng?",
+        "Cần xin giấy xác nhận công tác thì hỏi ai?",
+        "Mình muốn khiếu nại thì gửi cho ai?",
+        "Liên hệ bộ phận nhân sự bằng cách nào?",
+        "Xin giấy xác nhận thu nhập ở đâu?",
+        "Cho mình thông tin liên hệ HR",
+        "hr ngồi ở đâu",
+        "mail hr là gì",
+        "phong nhan su o tang may",
+        "lien he hr nhu the nao",
+        "so dien thoai nhan su",
+        "xin giấy xác nhân công tác",
+        "ai lo tuyển dụng vậy",
+        "gặp nhân sự thì đi đâu"
+      ],
+      "responses": [
+        "Phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
+        "Bạn gửi email tới hr@congty.vn hoặc gọi số nội bộ 104. Giấy xác nhận công tác, thu nhập được cấp trong 2 ngày làm việc."
+      ],
+      "followups": {
+        "tuyển dụng": "Tuyển dụng do nhóm Talent Acquisition phụ trách, email tuyendung@congty.vn.",
+        "giấy xác nhận": "Giấy xác nhận công tác hoặc thu nhập được cấp trong 2 ngày làm việc sau khi bạn gửi yêu cầu."
+      }
+    },
+    {
+      "tag": "chao_hoi",
+      "patterns": [
+        "Xin chào",
+        "Chào bạn",
+        "Chào buổi sáng",
+        "Hello",
+        "Hi bot",
+        "Chào em",
+        "Bạn ơi",
+        "Có ai ở đây không?",
+        "Alo alo",
+        "Chào anh chị",
+        "xin chao",
+        "chao ban",
+        "helo",
+        "hế lô",
+        "chào bot nhé",
+        "hi ad",
+        "bot ơi cho hỏi",
+        "chao buoi chieu"
+      ],
+      "responses": [
+        "Chào bạn! Mình là trợ lý nội bộ, có thể giúp bạn về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công…",
+        "Xin chào! Bạn cần hỏi gì về các quy định trong công ty?"
+      ],
+      "followups": {}
+    },
+    {
+      "tag": "tam_biet",
+      "patterns": [
+        "Cảm ơn bạn",
+        "Tạm biệt",
+        "Hẹn gặp lại",
+        "Ok cảm ơn nhé",
+        "Mình hiểu rồi, cảm ơn",
+        "Bye bot",
+        "Thank you",
+        "Vậy thôi nhé",
+        "Cảm ơn nhiều",
+        "Chào nhé, mình đi đây",
+        "cam on ban",
+        "tam biet",
+        "thanks",
+        "tks bot",
+        "cảm ơn nha",
+        "ok bye",
+        "cám ơn nhìu",
+        "hen gap lai"
+      ],
+      "responses": [
+        "Không có gì! Cần gì bạn cứ hỏi nhé.",
+        "Chúc bạn một ngày làm việc vui vẻ!"
+      ],
+      "followups": {}
+    }
+  ]
+}

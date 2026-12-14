@@ -1,0 +1,64 @@
+# Cách chấm: docker compose run --rm train   rồi   docker compose up app  ->  http://localhost:7860
+x-runtime-build: &runtime-build
+  context: .
+  target: runtime
+
+services:
+  # Train một lần: baseline + các cấu hình MLP, chọn model, ghi models/ và reports/
+  train:
+    build: *runtime-build
+    image: intent-chatbot
+    command: ["python", "train.py"]
+    environment:
+      # /app/MODEL_REPORT.md nằm trong image (không được mount), nên ghi vào reports/
+      MODEL_REPORT_PATH: /app/reports/MODEL_REPORT.md
+      TZ: "ICT-7"
+    volumes:
+      - ./data:/app/data:ro
+      - ./models:/app/models
+      - ./reports:/app/reports
+
+  # Chatbot Gradio. Đọc model từ models/ (chỉ đọc), ghi câu chưa hiểu vào logs/unknown.csv
+  app:
+    build: *runtime-build
+    image: intent-chatbot
+    command: ["python", "app.py"]
+    ports:
+      - "7860:7860"
+    environment:
+      # Bỏ comment để ghi đè ngưỡng đã chọn trong models/best.json
+      # THRESHOLD: "0.5"
+      PYTHONUNBUFFERED: "1"
+      # Giờ Việt Nam cho logs/unknown.csv (chuỗi POSIX, image slim không có tzdata)
+      TZ: "ICT-7"
+    volumes:
+      - ./data:/app/data:ro
+      - ./models:/app/models:ro
+      - ./logs:/app/logs
+
+  # Phát triển: mount cả thư mục nên sửa code không cần build lại. Có pytest, jupyter.
+  dev:
+    build:
+      context: .
+      target: dev
+    image: intent-chatbot-dev
+    profiles: ["dev"]
+    environment:
+      TZ: "ICT-7"
+    volumes:
+      - .:/app
+    command: ["python", "dataset.py"]
+
+  # Jupyter Lab để làm notebooks/train.ipynb: docker compose --profile dev up notebook -> http://localhost:8888
+  notebook:
+    build:
+      context: .
+      target: dev
+    image: intent-chatbot-dev
+    profiles: ["dev"]
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - .:/app
+    command: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser",
+              "--ServerApp.token=", "--ServerApp.root_dir=/app/notebooks"]

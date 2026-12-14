@@ -1,0 +1,15 @@
+# Thư viện cần khi chạy (service train và app).
+# torch được cài riêng trong Dockerfile từ index bản CPU (nhẹ hơn nhiều so với bản CUDA trên PyPI);
+# dòng dưới chỉ để pip biết đã có torch, không tải lại.
+torch>=2.2,<3
+# Xử lý dữ liệu
+numpy>=1.26
+# Tách từ tiếng Việt (nhẹ hơn underthesea)
+pyvi>=0.1.1
+# Chia train/test, TF-IDF, LogisticRegression; lưu model
+scikit-learn>=1.4
+joblib>=1.3
+# Confusion matrix, loss curve
+matplotlib>=3.8
+# Giao diện chat (gradio 5: Chatbot type="messages")
+gradio>=5.0,<6

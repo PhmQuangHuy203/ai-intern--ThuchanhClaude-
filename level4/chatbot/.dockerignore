@@ -1,0 +1,19 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+# Model, báo cáo, log được mount vào lúc chạy, không đưa vào image
+models/
+reports/
+logs/
+# Tài liệu và cấu hình Claude không cần khi chạy
+.claude/
+CLAUDE.md
+README.md
+REPORT.md
+MODEL_REPORT.md
+# Notebook chỉ dùng qua service notebook (mount), không cần trong image
+notebooks/
+.ipynb_checkpoints/

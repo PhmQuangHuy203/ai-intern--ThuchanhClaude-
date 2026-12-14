@@ -1,0 +1,5 @@
+# Chỉ cài vào image dev (service dev, notebook): test và notebook
+pytest>=8.0
+jupyterlab>=4.0
+nbconvert>=7.0
+ipykernel>=6.0

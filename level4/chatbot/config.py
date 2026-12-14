@@ -1,0 +1,44 @@
+"""Cấu hình chung cho chatbot: đường dẫn, seed, ngưỡng tin cậy.
+
+Các giá trị có thể ghi đè bằng biến môi trường (ví dụ trong compose.yaml).
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+# Thư mục gốc của dự án (nơi chứa file này)
+BASE_DIR = Path(__file__).resolve().parent
+
+DATA_DIR = BASE_DIR / "data"
+INTENTS_PATH = DATA_DIR / "intents.json"
+OOS_PATH = DATA_DIR / "oos.txt"  # câu ngoài phạm vi, chỉ dùng để đánh giá việc "hỏi lại"
+
+MODELS_DIR = BASE_DIR / "models"
+REPORTS_DIR = BASE_DIR / "reports"
+LOGS_DIR = BASE_DIR / "logs"
+UNKNOWN_LOG = LOGS_DIR / "unknown.csv"
+
+# Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
+SEED = int(os.getenv("SEED", "42"))
+# Tỷ lệ tập test (đề bài: 80/20)
+TEST_SIZE = float(os.getenv("TEST_SIZE", "0.2"))
+# Dưới ngưỡng này bot hỏi lại thay vì trả lời.
+# train.py chọn ngưỡng (CV trên train + oos.txt) và ghi vào models/best.json; 0.6 chỉ là mặc định
+# khi chưa train. Đặt biến môi trường THRESHOLD để ghi đè ngưỡng trong best.json.
+DEFAULT_THRESHOLD = 0.6
+THRESHOLD_OVERRIDE = os.getenv("THRESHOLD")
+THRESHOLD = float(THRESHOLD_OVERRIDE or DEFAULT_THRESHOLD)
+
+# Số fold cross-validation trên tập train (dùng để chọn model và ngưỡng)
+CV_FOLDS = 5
+
+BEST_PATH = MODELS_DIR / "best.json"
+# Nơi ghi MODEL_REPORT.md; service `train` trong compose đổi sang reports/ (thư mục được mount)
+MODEL_REPORT_PATH = Path(os.getenv("MODEL_REPORT_PATH", str(BASE_DIR / "MODEL_REPORT.md")))
+
+# Yêu cầu tối thiểu của dữ liệu theo đề bài
+MIN_INTENTS = 10
+MIN_PATTERNS = 15
+MIN_RESPONSES = 2
+MAX_RESPONSES = 3

@@ -1,0 +1,253 @@
+"""Test bổ sung cho bot.py (model giả, không cần train): các trường hợp chưa có trong test_bot.py."""
+import csv
+import unicodedata
+
+import numpy as np
+import pytest
+
+from bot import CLARIFY, EMPTY, UNKNOWN_HEADER, IntentBot
+
+INTENTS = [
+    {"tag": "gio_lam_viec", "patterns": [], "responses": ["Làm từ 8:30 đến 17:30."],
+     "followups": {"Thứ Bảy": "Thứ Bảy nghỉ.", "trưa": "Nghỉ trưa 12:00–13:00."}},
+    {"tag": "wifi", "patterns": [], "responses": ["Wifi là CTY-Staff."],
+     "followups": {"khách": "Khách dùng CTY-Guest."}},
+    # Intent không có khóa `followups`
+    {"tag": "chao_hoi", "patterns": [], "responses": ["Chào bạn!", "Xin chào!", "Hello!"]},
+]
+
+
+class ModelGia:
+    """Model giả: tra bảng câu -> (intent, prob); câu lạ thì (wifi, 0.3)."""
+
+    classes_ = np.array(["gio_lam_viec", "wifi", "chao_hoi", "khac"])
+
+    def __init__(self, bang):
+        self.bang = bang
+        self.da_goi = []
+
+    def predict_proba(self, x):
+        self.da_goi.append(x[0])
+        intent, p = self.bang.get(x[0], ("wifi", 0.3))
+        out = np.full(4, (1 - p) / 3)
+        out[list(self.classes_).index(intent)] = p
+        return out[None, :]
+
+
+@pytest.fixture
+def tao_bot(tmp_path):
+    def _tao(bang, threshold=0.6, log_path=tmp_path / "unknown.csv", seed=42):
+        return IntentBot(ModelGia(bang), INTENTS, threshold, log_path=log_path, seed=seed)
+    return _tao
+
+
+def _doc_log(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return list(csv.reader(f))
+
+
+# ---- predict ----
+def test_predict_tra_kieu_str_va_float(tao_bot):
+    intent, p = tao_bot({"wifi?": ("wifi", 0.8)}).predict("wifi?")
+    assert type(intent) is str and type(p) is float
+    assert (intent, p) == ("wifi", pytest.approx(0.8))
+
+
+# ---- câu rỗng ----
+@pytest.mark.parametrize("cau", ["", "   ", "\t\n", None])
+def test_cau_rong_tra_empty_khong_goi_model_khong_doi_ctx(tao_bot, tmp_path, cau):
+    b = tao_bot({})
+    ctx = {"last_intent": "wifi"}
+    assert b.reply(cau, ctx) == EMPTY
+    assert ctx == {"last_intent": "wifi"}
+    assert b.classifier.da_goi == []
+    assert not (tmp_path / "unknown.csv").exists()
+
+
+def test_cau_chi_ky_tu_dac_biet_van_hoi_lai_va_ghi_log(tao_bot, tmp_path):
+    b = tao_bot({})
+    assert b.reply("???", {}) == CLARIFY
+    assert _doc_log(tmp_path / "unknown.csv")[1][1] == "???"
+
+
+# ---- ctx ----
+def test_ctx_none_khong_loi(tao_bot):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95)})
+    assert b.reply("giờ làm?") == "Làm từ 8:30 đến 17:30."
+    assert b.reply("giờ làm?", None) == "Làm từ 8:30 đến 17:30."
+
+
+def test_hai_phien_ctx_doc_lap(tao_bot):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95), "còn thứ bảy thì sao": ("wifi", 0.2)})
+    ctx_a, ctx_b = {}, {}
+    b.reply("giờ làm?", ctx_a)
+    assert ctx_b == {}
+    # Phiên B không có ngữ cảnh nên không dùng followups của phiên A
+    assert b.reply("còn thứ bảy thì sao", ctx_b) == CLARIFY
+    assert b.reply("còn thứ bảy thì sao", ctx_a) == "Thứ Bảy nghỉ."
+
+
+def test_hoi_lai_khong_xoa_ngu_canh_cu(tao_bot):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply("thời tiết hôm nay ra sao vậy bạn", ctx) == CLARIFY
+    assert ctx["last_intent"] == "gio_lam_viec"
+
+
+def test_tra_loi_followup_theo_ngu_canh_khong_doi_last_intent(tao_bot):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95), "còn trưa": ("wifi", 0.9)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply("còn trưa", ctx) == "Nghỉ trưa 12:00–13:00."
+    assert ctx["last_intent"] == "gio_lam_viec"
+
+
+def test_cau_dai_khong_dau_hieu_noi_tiep_thi_doi_chu_de(tao_bot):
+    cau = "mật khẩu wifi của công ty là gì vậy ạ"
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95), cau: ("wifi", 0.9)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    # "công" bỏ dấu là "cong", không được khớp nhầm với dấu hiệu "con"
+    assert b.reply(cau, ctx) == "Wifi là CTY-Staff."
+    assert ctx["last_intent"] == "wifi"
+
+
+def test_cau_ngan_khong_dau_hieu_van_dung_followups_truoc(tao_bot):
+    # <= 4 từ được coi là câu nối tiếp, kể cả khi model tự tin đoán intent khác
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95), "thứ bảy?": ("wifi", 0.9)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply("thứ bảy?", ctx) == "Thứ Bảy nghỉ."
+
+
+def test_dau_hieu_neu_kich_hoat_followups(tao_bot):
+    cau = "nếu mình muốn làm việc vào thứ bảy được không"
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95), cau: ("wifi", 0.9)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply(cau, ctx) == "Thứ Bảy nghỉ."
+
+
+def test_duoi_nguong_co_ngu_canh_nhung_khong_khop_tu_khoa_thi_hoi_lai_va_ghi_log(tao_bot, tmp_path):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply("còn chủ nhật", ctx) == CLARIFY
+    assert _doc_log(tmp_path / "unknown.csv")[1][1] == "còn chủ nhật"
+
+
+def test_followups_khop_khi_nguoi_dung_go_nfd(tao_bot):
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply(unicodedata.normalize("NFD", "còn thứ bảy thì sao"), ctx) == "Thứ Bảy nghỉ."
+
+
+def test_khoa_followups_viet_hoa_van_khop_cau_viet_thuong(tao_bot):
+    # Khóa "Thứ Bảy" trong dữ liệu được chuẩn hóa sẵn nên khớp "THU BAY"
+    b = tao_bot({"giờ làm?": ("gio_lam_viec", 0.95)})
+    ctx = {}
+    b.reply("giờ làm?", ctx)
+    assert b.reply("con THU BAY", ctx) == "Thứ Bảy nghỉ."
+
+
+# ---- intent không có followups ----
+def test_intent_khong_co_followups_tra_cau_mau(tao_bot):
+    b = tao_bot({"xin chào": ("chao_hoi", 0.9)})
+    ctx = {}
+    assert b.reply("xin chào", ctx) in INTENTS[2]["responses"]
+    assert ctx["last_intent"] == "chao_hoi"
+    assert b._followups["chao_hoi"] == []
+
+
+def test_ngu_canh_la_intent_khong_co_followups_thi_khong_loi(tao_bot):
+    b = tao_bot({"xin chào": ("chao_hoi", 0.9)})
+    ctx = {}
+    b.reply("xin chào", ctx)
+    assert b.reply("còn thứ bảy thì sao", ctx) == CLARIFY
+
+
+def test_ngu_canh_la_tag_khong_ton_tai_thi_khong_loi(tao_bot):
+    b = tao_bot({})
+    assert b.reply("còn thứ bảy", {"last_intent": "tag_la"}) == CLARIFY
+
+
+# ---- ngưỡng ----
+def test_xac_suat_bang_nguong_thi_tra_loi(tao_bot):
+    b = tao_bot({"wifi": ("wifi", 0.6)}, threshold=0.6)
+    assert b.reply("wifi", {}) == "Wifi là CTY-Staff."
+
+
+def test_nguong_0_khong_bao_gio_hoi_lai(tao_bot, tmp_path):
+    b = tao_bot({}, threshold=0.0)
+    assert b.reply("câu gì đó rất lạ", {}) == "Wifi là CTY-Staff."
+    assert not (tmp_path / "unknown.csv").exists()
+
+
+# ---- random seed ----
+def test_cung_seed_thi_cung_chuoi_cau_tra_loi(tao_bot):
+    bang = {"xin chào": ("chao_hoi", 0.9)}
+    b1, b2 = tao_bot(bang, seed=7), tao_bot(bang, seed=7)
+    kq1 = [b1.reply("xin chào", {}) for _ in range(10)]
+    kq2 = [b2.reply("xin chào", {}) for _ in range(10)]
+    assert kq1 == kq2
+    assert set(kq1) <= set(INTENTS[2]["responses"])
+
+
+# ---- log unknown.csv ----
+def test_log_path_none_khong_ghi_file(tao_bot, tmp_path):
+    b = tao_bot({}, log_path=None)
+    assert b.log_path is None
+    assert b.reply("câu lạ", {}) == CLARIFY
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_log_tao_thu_muc_cha_neu_chua_co(tao_bot, tmp_path):
+    duong_dan = tmp_path / "a" / "b" / "unknown.csv"
+    tao_bot({}, log_path=duong_dan).reply("câu lạ", {})
+    assert _doc_log(duong_dan)[0] == UNKNOWN_HEADER
+
+
+def test_log_file_rong_san_thi_van_ghi_header(tao_bot, tmp_path):
+    duong_dan = tmp_path / "unknown.csv"
+    duong_dan.write_text("", encoding="utf-8")
+    tao_bot({}, log_path=duong_dan).reply("câu lạ", {})
+    dong = _doc_log(duong_dan)
+    assert dong[0] == UNKNOWN_HEADER and len(dong) == 2
+
+
+def test_log_file_da_co_du_lieu_thi_khong_ghi_lai_header(tao_bot, tmp_path):
+    duong_dan = tmp_path / "unknown.csv"
+    tao_bot({}, log_path=duong_dan).reply("câu 1", {})
+    # Bot mới (giống khởi động lại app) ghi tiếp vào file cũ
+    tao_bot({}, log_path=duong_dan).reply("câu 2", {})
+    dong = _doc_log(duong_dan)
+    assert [d[1] for d in dong] == ["cau", "câu 1", "câu 2"]
+
+
+def test_log_cau_co_dau_phay_ngoac_kep_xuong_dong_doc_lai_dung(tao_bot, tmp_path):
+    cau = 'lương, thưởng "tết"\nra sao'
+    tao_bot({}).reply(cau, {})
+    dong = _doc_log(tmp_path / "unknown.csv")
+    assert len(dong) == 2
+    assert dong[1][1:] == [cau, "wifi", "0.3000"]
+
+
+def test_log_nhan_str_cho_log_path(tmp_path):
+    b = IntentBot(ModelGia({}), INTENTS, 0.6, log_path=str(tmp_path / "u.csv"))
+    b.reply("câu lạ", {})
+    assert (tmp_path / "u.csv").exists()
+
+
+# ---- hàm phụ ----
+@pytest.mark.parametrize("cau, ky_vong", [
+    ("con thu bay thi sao", True),
+    ("thu bay", True),
+    ("", True),
+    ("mat khau wifi cua cong ty la gi vay", False),
+    ("cho minh hoi ve che do bao hiem cua nhan vien", False),
+    ("neu minh di muon thi bi tru luong khong", True),
+])
+def test_la_cau_noi_tiep(cau, ky_vong):
+    assert IntentBot._la_cau_noi_tiep(cau) is ky_vong

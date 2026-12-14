@@ -1,0 +1,56 @@
+# Chatbot nội bộ – phân loại intent tiếng Việt
+
+Chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, làm thêm giờ, liên hệ HR) bằng model **tự train**, không gọi API LLM. Bot hỏi lại khi không chắc, nhớ ngữ cảnh câu trước ("còn thứ Bảy thì sao?") và ghi các câu chưa hiểu vào `logs/unknown.csv`.
+
+## Chạy trên máy chỉ có Docker
+
+Chạy từ thư mục `level4/chatbot/`:
+
+```bash
+docker compose run --rm train     # train model (~1 phút): ghi models/, reports/
+docker compose up app             # mở http://localhost:7860
+```
+
+Lần chạy đầu sẽ tự build image (torch bản CPU, gradio), mất vài phút. Dừng app bằng `Ctrl+C` rồi `docker compose down`. Thư mục `models/`, `reports/` và `logs/` nằm trên máy, nên vẫn còn sau khi xóa container.
+
+Thử các câu sau:
+- `giờ làm việc thế nào?`, rồi hỏi tiếp `còn thứ Bảy thì sao?` (bot nhớ ngữ cảnh)
+- `pass wifi cty la gi` (gõ không dấu, viết tắt)
+- `thời tiết hôm nay?` (ngoài phạm vi: bot hỏi lại, câu được ghi vào `logs/unknown.csv`)
+
+## Kết quả
+
+| | |
+|---|---|
+| Model được chọn | MLP PyTorch (H=128, dropout 0.5) trên TF-IDF n-gram ký tự đã bỏ dấu |
+| Accuracy trên tập test | **97.7%** (44 câu, mục tiêu ≥ 85%) |
+| Ngưỡng hỏi lại | 0.65 (chọn bằng CV trên train và `data/oos.txt`) |
+
+Chi tiết (so sánh baseline với MLP, bảng cấu hình, confusion matrix, loss curve, bảng ngưỡng) nằm trong [MODEL_REPORT.md](MODEL_REPORT.md). Quá trình làm và bài học nằm trong [REPORT.md](REPORT.md).
+
+## Lệnh cho người phát triển
+
+```bash
+docker compose run --rm dev pytest -q              # chạy test (service dev mount code, không cần build lại)
+docker compose run --rm dev python train.py        # train và ghi MODEL_REPORT.md ở thư mục gốc
+docker compose run --rm dev python bot.py          # hội thoại thử trên terminal
+docker compose --profile dev up notebook           # Jupyter Lab ở http://localhost:8888 (notebooks/train.ipynb)
+docker compose build                               # sau khi sửa code: service train/app dùng code trong image
+```
+
+Đổi ngưỡng hỏi lại mà không cần train lại: bỏ comment dòng `THRESHOLD` trong `compose.yaml` (service `app`).
+
+## Cấu trúc
+
+| File | Vai trò |
+|---|---|
+| `data/intents.json` | 12 intent: câu mẫu, câu trả lời, `followups` cho câu hỏi nối tiếp |
+| `data/oos.txt` | Câu ngoài phạm vi, chỉ dùng để chọn ngưỡng và đánh giá việc hỏi lại |
+| `preprocess.py` | Chuẩn hóa Unicode, bỏ dấu, tách từ (pyvi) |
+| `dataset.py` | Đọc và kiểm tra dữ liệu, chia train/test 80/20 có stratify |
+| `train_baseline.py` | TF-IDF + LogisticRegression (3 kiểu vectorizer) |
+| `train_mlp.py` | MLP 2 lớp PyTorch, vòng lặp train tự viết |
+| `evaluate.py` | Metric, CV out-of-fold, chọn ngưỡng, vẽ confusion matrix và loss curve |
+| `train.py` | Entrypoint: train mọi ứng viên, chọn model, sinh `MODEL_REPORT.md` |
+| `bot.py`, `app.py` | Logic chatbot và giao diện Gradio |
+| `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |
