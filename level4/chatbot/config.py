@@ -18,6 +18,10 @@ MODELS_DIR = BASE_DIR / "models"
 REPORTS_DIR = BASE_DIR / "reports"
 LOGS_DIR = BASE_DIR / "logs"
 UNKNOWN_LOG = LOGS_DIR / "unknown.csv"
+# Hàng chờ câu người dùng dạy bot qua giao diện chat, chờ quản trị duyệt (teach.py)
+PENDING_PATH = LOGS_DIR / "pending.json"
+# Mật khẩu tab Quản trị trong app.py; để trống thì tab bị khóa
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 # Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
 SEED = int(os.getenv("SEED", "42"))

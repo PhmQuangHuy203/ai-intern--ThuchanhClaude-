@@ -21,7 +21,7 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 ```
 
 - `dev` và `notebook` mount cả thư mục, nên sửa code không cần build lại.
-- `train` và `app` chạy code **nằm trong image**: sau khi sửa `.py` phải `docker compose build`. Chỉ `data/`, `models/`, `reports/`, `logs/` được mount.
+- `train` và `app` chạy code **nằm trong image**: sau khi sửa `.py` phải `docker compose build`. Chỉ `data/`, `models/`, `reports/`, `logs/` được mount. Ở `app`, bốn thư mục này mount ghi được vì tab Quản trị sửa `intents.json` và train lại.
 - Từ Git Bash, lệnh có `-w /app/...` cần thêm `MSYS_NO_PATHCONV=1` ở đầu.
 
 ## Docker
@@ -42,7 +42,8 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 - `train_mlp.py`: `MLPConfig`, `CONFIGS` (4 cấu hình), `MLPClassifier` (giao diện giống scikit-learn: `fit`, `predict_proba`, `classes_`; `save` / `load` thành `mlp.pt` + `mlp.json` + `mlp_vectorizer.joblib`).
 - `train.py`: entrypoint. Với mỗi ứng viên: CV 5-fold trên train → fit toàn bộ train → đo trên test (chỉ báo cáo); MLP vẽ thêm loss curve (validation tách từ train). Chọn model theo CV macro-F1, chọn ngưỡng, ghi `models/best.json`, `reports/metrics.json`, PNG và `MODEL_REPORT.md`.
 - `bot.py`: `IntentBot` (`from_models`, `predict`, `reply(text, ctx)`); ngữ cảnh `last_intent` nằm trong `ctx` của từng phiên; câu chưa hiểu ghi vào `logs/unknown.csv`.
-- `app.py`: Gradio Blocks, mỗi phiên một `gr.State`. Gradio được ghim `<6` vì dùng `Chatbot(type="messages")`.
+- `app.py`: Gradio Blocks, mỗi phiên một `gr.State`. Gradio được ghim `<6` vì dùng `Chatbot(type="messages")`. Tab "Chat" có mục "Dạy bot" (gửi câu + chủ đề đúng vào hàng chờ); tab "Quản trị" (mật khẩu env `ADMIN_PASSWORD`, compose mặc định `admin`) duyệt/xóa câu, train lại rồi thay biến toàn cục `BOT` bằng model mới.
+- `teach.py`: `them_cho_duyet` → `logs/pending.json`; `duyet` thêm câu vào `patterns` của intent có sẵn trong `data/intents.json` (ghi file tạm rồi `os.replace`); `xoa`; `train_lai` chạy `python train.py` ở tiến trình con, có khóa để chỉ một lần train chạy tại một thời điểm. Câu chưa duyệt không bao giờ vào dữ liệu train. Chỉ thêm câu mẫu, không tạo intent hay sửa câu trả lời.
 - `notebooks/train.ipynb`: bản trình bày (EDA, baseline, loss curve, confusion matrix). Notebook gọi lại các hàm ở trên và không ghi vào `models/`.
 - `.claude/`: skill `train-eval`, subagent `ml-reviewer` (chỉ đọc) và `test-writer` (chỉ ghi `tests/`).
 - `models/`, `reports/`, `logs/`: chứa kết quả sinh ra, đã git-ignore (chỉ giữ `.gitkeep`).

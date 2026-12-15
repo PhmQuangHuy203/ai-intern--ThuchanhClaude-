@@ -14,7 +14,10 @@
         "Cho mình hỏi về chế độ nghỉ phép",
         "Xin nghỉ ốm thì cần giấy tờ gì?",
         "nghỉ phép ntn ạ",
+        "nghỉ phép cần báo trước không?",
+        "nghỉ nửa buổi sáng do không khỏe được không",
         "xin nghỉ phép thì gửi cho ai",
+        "nghỉ ốm cần giấy tờ gì ạ",
         "nghĩ phép năm được mấy ngày",
         "nghi phep bao nhieu ngay 1 nam",
         "xin nghi phep the nao",
@@ -119,12 +122,18 @@
         "pw wifi văn phòng"
       ],
       "responses": [
-        "Wifi nhân viên là CTY-Staff, đăng nhập bằng tài khoản email công ty. Khách dùng mạng CTY-Guest, mật khẩu dán ở quầy lễ tân.",
-        "Bạn kết nối mạng CTY-Staff và đăng nhập bằng tài khoản công ty. Nếu mạng chậm hoặc mất kết nối, hãy tạo yêu cầu trên cổng IT Helpdesk."
+        "Wifi nhân viên là LongDoid, mật khẩu 99999999. Khách dùng mạng SunViet, mật khẩu dán ở quầy lễ tân.",
+        "Mật khẩu wifi LongDoid là 99999999. Bạn kết nối không được có thể báo cho phòng IT.",
+        "Bạn kết nối mạng LongDoid với mật khẩu 99999999. Nếu mạng chậm hoặc mất kết nối, hãy tạo yêu cầu trên cổng IT Helpdesk."
       ],
       "followups": {
-        "khách": "Mạng cho khách là CTY-Guest, mật khẩu thay đổi hằng tuần và được dán ở quầy lễ tân.",
-        "laptop cá nhân": "Laptop cá nhân chỉ dùng mạng CTY-Guest; muốn vào mạng nội bộ cần đăng ký với IT."
+        "khách": "Mạng cho khách là SunViet, mật khẩu thay đổi hằng tuần và được dán ở quầy lễ tân.",
+        "laptop cá nhân": "Laptop cá nhân chỉ dùng mạng SunViet; muốn vào mạng nội bộ cần đăng ký với IT.",
+        "mật khẩu": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
+        "pass": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
+        "pw": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
+        "password": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
+        "mạng": "Mạng wifi công ty là LongDoid, mật khẩu 99999999."
       }
     },
     {
@@ -146,6 +155,7 @@
         "quen cham cong thi sao",
         "xem bang cong o dau",
         "quẹt thẻ ở đâu ạ",
+        "công ty có app chấm công không? ",
         "bảng công bị thiếu 1 ngày",
         "chấm vân tay hay quét mặt vậy"
       ],
@@ -369,6 +379,38 @@
         "Chúc bạn một ngày làm việc vui vẻ!"
       ],
       "followups": {}
+    },
+    {
+      "tag": "gui_xe",
+      "patterns": [
+        "Công ty có chỗ gửi xe không?",
+        "Nhân viên gửi xe máy ở đâu?",
+        "Gửi xe có mất phí không?",
+        "Bãi xe mở cửa đến mấy giờ?",
+        "Làm thẻ gửi xe ở đâu vậy?",
+        "Mình bị mất thẻ xe thì phải làm sao?",
+        "Đi ô tô thì đỗ xe ở đâu?",
+        "Hầm để xe ở tầng mấy?",
+        "Có vé xe tháng cho nhân viên không?",
+        "Cho mình hỏi về chỗ để xe",
+        "gui xe o dau",
+        "gui xe co mat tien khong",
+        "bai xe mo cua may gio",
+        "mat the xe thi lam sao",
+        "để xe ở đâu ạ",
+        "chỗ đậu xe ô tô cty",
+        "e mới vào thì gửi xe ntn",
+        "xe máy để ở hầm hay ngoài sân"
+      ],
+      "responses": [
+        "Nhân viên gửi xe máy miễn phí ở tầng hầm B1, quẹt thẻ nhân viên khi ra vào.",
+        "Bãi xe ở tầng hầm B1, mở cửa từ 7:00 đến 21:00. Xe máy của nhân viên được gửi miễn phí bằng thẻ nhân viên."
+      ],
+      "followups": {
+        "ô tô": "Chỗ đỗ ô tô ở tầng hầm B2, cần đăng ký trước với phòng Hành chính, phí 1.200.000đ/tháng.",
+        "mất thẻ": "Mất thẻ xe, bạn báo bảo vệ ở cổng hầm và mang giấy đăng ký xe để lấy xe, sau đó làm lại thẻ ở phòng Hành chính.",
+        "qua đêm": "Bãi xe không nhận gửi qua đêm. Trường hợp đặc biệt cần báo trước với bảo vệ."
+      }
     }
   ]
 }
