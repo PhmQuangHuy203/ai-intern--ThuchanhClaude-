@@ -104,3 +104,66 @@ def test_xoa_chi_bo_khoi_hang_cho_khong_sua_du_lieu(duong_dan):
     assert teach.xoa([1, 99], p_cho) == 1
     assert [c["id"] for c in teach.doc_cho_duyet(p_cho)] == [2]
     assert p_intents.read_text(encoding="utf-8") == truoc
+
+
+# ---- Câu trả lời kèm câu hỏi (cặp hỏi–đáp, mục "qa") ----
+
+def _doc_intents(p_intents):
+    return {it["tag"]: it for it in json.loads(p_intents.read_text(encoding="utf-8"))["intents"]}
+
+
+def test_cau_bot_da_biet_van_gui_duoc_neu_kem_cau_tra_loi(duong_dan):
+    ok, _ = teach.them_cho_duyet("pass wifi là gì", "wifi", *duong_dan, tra_loi="Mật khẩu là 88888888.")
+    assert ok
+    assert teach.doc_cho_duyet(duong_dan[1])[0]["tra_loi"] == "Mật khẩu là 88888888."
+
+
+def test_tu_choi_cau_tra_loi_dai_qua(duong_dan):
+    ok, _ = teach.them_cho_duyet("câu mới", "wifi", *duong_dan, tra_loi="x" * 501)
+    assert not ok
+
+
+def test_duyet_cau_co_tra_loi_ghi_vao_qa_va_patterns(duong_dan):
+    p_intents, p_cho = duong_dan
+    teach.them_cho_duyet("mật khẩu mới của công ty là gì", "wifi", *duong_dan, tra_loi="Là 88888888.")
+
+    assert teach.duyet([1], p_intents, p_cho) == 1
+    wifi = _doc_intents(p_intents)["wifi"]
+    assert "mật khẩu mới của công ty là gì" in wifi["patterns"]
+    assert wifi["qa"] == [{"cau": "mật khẩu mới của công ty là gì", "tra_loi": "Là 88888888."}]
+
+
+def test_day_lai_cung_cau_hoi_thi_thay_cau_tra_loi_cu(duong_dan):
+    p_intents, p_cho = duong_dan
+    teach.them_cho_duyet("mật khẩu mới là gì", "wifi", *duong_dan, tra_loi="Là 88888888.")
+    teach.duyet([1], p_intents, p_cho)
+    # Gõ không dấu, khác chủ đề: vẫn là cùng câu hỏi -> cặp cũ bị thay, không bị trùng
+    teach.them_cho_duyet("mat khau moi la gi", "gui_xe", *duong_dan, tra_loi="Là 77777777.")
+    moi = teach.doc_cho_duyet(p_cho)[0]["id"]
+
+    assert teach.duyet([moi], p_intents, p_cho) == 1
+    intents = _doc_intents(p_intents)
+    assert intents["wifi"]["qa"] == []
+    assert intents["gui_xe"]["qa"] == [{"cau": "mat khau moi la gi", "tra_loi": "Là 77777777."}]
+
+
+def test_duyet_cap_hoi_dap_giong_het_thi_khong_doi_du_lieu(duong_dan):
+    p_intents, p_cho = duong_dan
+    teach.them_cho_duyet("mật khẩu mới là gì", "wifi", *duong_dan, tra_loi="Là 88888888.")
+    teach.duyet([1], p_intents, p_cho)
+    teach.them_cho_duyet("Mật khẩu mới là gì?", "wifi", *duong_dan, tra_loi="Là 88888888.")
+
+    moi = teach.doc_cho_duyet(p_cho)[0]["id"]
+
+    assert teach.duyet([moi], p_intents, p_cho) == 0
+    assert len(_doc_intents(p_intents)["wifi"]["qa"]) == 1
+    assert teach.doc_cho_duyet(p_cho) == []
+
+
+def test_hang_cho_cu_khong_co_truong_tra_loi_van_duyet_duoc(duong_dan):
+    p_intents, p_cho = duong_dan
+    p_cho.parent.mkdir(parents=True, exist_ok=True)
+    p_cho.write_text(json.dumps([{"id": 1, "thoi_gian": "", "cau": "wifi chậm báo ai", "tag": "wifi"}],
+                                ensure_ascii=False), encoding="utf-8")
+    assert teach.duyet([1], p_intents, p_cho) == 1
+    assert "qa" not in _doc_intents(p_intents)["wifi"]

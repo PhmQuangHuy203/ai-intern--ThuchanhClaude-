@@ -87,7 +87,9 @@
         "may gio duoc ve",
         "thu bay co phai di lam khong",
         "nghỉ trưa mấy tiếng",
-        "lịch đi làm từ thứ mấy đến thứ mấy"
+        "lịch đi làm từ thứ mấy đến thứ mấy",
+        "còn thứ Bảy thì sao?",
+        "Thứ bảy có phải đi làm không"
       ],
       "responses": [
         "Công ty làm việc từ thứ Hai đến thứ Sáu, sáng 8:30–12:00, chiều 13:00–17:30. Nghỉ trưa 1 tiếng.",
@@ -97,7 +99,17 @@
         "thứ bảy": "Thứ Bảy công ty nghỉ, trừ khi bộ phận có lịch trực hoặc làm thêm giờ được duyệt.",
         "chủ nhật": "Chủ nhật công ty nghỉ. Làm việc ngày Chủ nhật được tính là làm thêm giờ.",
         "trưa": "Giờ nghỉ trưa từ 12:00 đến 13:00."
-      }
+      },
+      "qa": [
+        {
+          "cau": "còn thứ Bảy thì sao?",
+          "tra_loi": "Thứ Bảy bên công ty làm buổi sáng từ 8h - 12h. Buổi chiều thứ Bảy sẽ được nghỉ."
+        },
+        {
+          "cau": "Thứ bảy có phải đi làm không",
+          "tra_loi": "Thứ Bảy bên công ty làm buổi sáng từ 8h - 12h. Buổi chiều thứ Bảy sẽ được nghỉ."
+        }
+      ]
     },
     {
       "tag": "wifi",
@@ -119,7 +131,9 @@
         "ket noi wifi cong ty the nao",
         "mạng lag quá báo ai",
         "wifi khach la gi",
-        "pw wifi văn phòng"
+        "pw wifi văn phòng",
+        "mật khẩu wifi đã được thay đổi 88888888",
+        "Mật khẩu mạng công ty mình là gì"
       ],
       "responses": [
         "Wifi nhân viên là LongDoid, mật khẩu 99999999. Khách dùng mạng SunViet, mật khẩu dán ở quầy lễ tân.",
@@ -134,7 +148,13 @@
         "pw": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
         "password": "Mật khẩu wifi công ty (mạng LongDoid) là 99999999.",
         "mạng": "Mạng wifi công ty là LongDoid, mật khẩu 99999999."
-      }
+      },
+      "qa": [
+        {
+          "cau": "Mật khẩu mạng công ty mình là gì",
+          "tra_loi": "Mật khẩu mới của công ty mới  được thay đổi kẻ từ ngày 15/12 là 88888888"
+        }
+      ]
     },
     {
       "tag": "cham_cong",

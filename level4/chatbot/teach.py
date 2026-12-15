@@ -1,14 +1,14 @@
 """Dạy bot qua giao diện chat: hàng chờ câu mới -> quản trị duyệt -> thêm vào intents.json -> train lại.
 
 Luồng:
-1. Người dùng chọn đúng chủ đề cho một câu hỏi -> `them_cho_duyet` ghi vào logs/pending.json.
-   Câu chưa được duyệt thì KHÔNG ảnh hưởng gì tới bot (tránh bị dạy sai).
-2. Quản trị (tab Quản trị, có mật khẩu) gọi `duyet` -> câu được thêm vào `patterns` của intent,
-   hoặc `xoa` -> bỏ khỏi hàng chờ.
+1. Người dùng chọn đúng chủ đề cho một câu hỏi (có thể kèm câu trả lời) -> `them_cho_duyet` ghi vào
+   logs/pending.json. Câu chưa được duyệt thì KHÔNG ảnh hưởng gì tới bot (tránh bị dạy sai).
+2. Quản trị (tab Quản trị, có mật khẩu) gọi `duyet` -> câu được thêm vào `patterns` của intent, câu trả lời
+   (nếu có) thành một cặp trong `qa` mà bot dùng ngay khi nạp lại dữ liệu; hoặc `xoa` -> bỏ khỏi hàng chờ.
 3. `train_lai` chạy lại đúng quy trình của train.py (CV, chọn model, chọn ngưỡng) trong tiến trình con.
    Sau đó app nạp lại model mới.
 
-Chỉ thêm câu mẫu vào intent đã có; tạo intent mới hoặc sửa câu trả lời vẫn làm bằng tay trong intents.json.
+Chỉ thêm vào intent đã có; tạo intent mới hoặc sửa `responses` / `followups` vẫn làm bằng tay trong intents.json.
 """
 from __future__ import annotations
 
@@ -21,12 +21,13 @@ from datetime import datetime
 from pathlib import Path
 
 import config
-from preprocess import normalize
+from preprocess import normalize, normalize_no_accents
 
 # Chỉ cho một lần train chạy tại một thời điểm
 _KHOA_TRAIN = threading.Lock()
 # Câu dạy bot dài quá thường là dán nhầm; giới hạn để hàng chờ gọn
 MAX_DO_DAI = 200
+MAX_TRA_LOI = 500
 
 
 def _doc_json(path: Path, mac_dinh):
@@ -58,13 +59,21 @@ def them_cho_duyet(
     tag: str,
     intents_path: Path = config.INTENTS_PATH,
     pending_path: Path = config.PENDING_PATH,
+    tra_loi: str = "",
 ) -> tuple[bool, str]:
-    """Thêm (câu, tag) vào hàng chờ. Trả về (thành công?, thông báo cho người dùng)."""
+    """Thêm (câu, tag, câu trả lời nếu có) vào hàng chờ. Trả về (thành công?, thông báo cho người dùng).
+
+    Không có câu trả lời: chỉ dạy bot nhận ra cách hỏi (câu sẽ vào `patterns`).
+    Có câu trả lời: dạy thêm cặp hỏi–đáp (vào `qa`); câu bot đã biết vẫn được gửi để cập nhật câu trả lời.
+    """
     cau = " ".join((cau or "").split())
+    tra_loi = (tra_loi or "").strip()
     if not cau:
         return False, "Bạn chưa nhập câu hỏi."
     if len(cau) > MAX_DO_DAI:
         return False, f"Câu hỏi dài quá (tối đa {MAX_DO_DAI} ký tự)."
+    if len(tra_loi) > MAX_TRA_LOI:
+        return False, f"Câu trả lời dài quá (tối đa {MAX_TRA_LOI} ký tự)."
     intents = _doc_json(intents_path, {"intents": []})["intents"]
     tags = {it["tag"] for it in intents}
     if tag not in tags:
@@ -72,14 +81,16 @@ def them_cho_duyet(
     khoa = normalize(cau)
     if not khoa:
         return False, "Câu hỏi không có chữ nào."
-    for it in intents:
-        if any(normalize(p) == khoa for p in it["patterns"]):
-            return False, f"Bot đã biết câu này (chủ đề {it['tag']})."
+    if not tra_loi:
+        for it in intents:
+            if any(normalize(p) == khoa for p in it["patterns"]):
+                return False, f"Bot đã biết câu này (chủ đề {it['tag']}). Muốn đổi câu trả lời thì nhập thêm câu trả lời."
     cho = doc_cho_duyet(pending_path)
     if any(normalize(c["cau"]) == khoa for c in cho):
         return False, "Câu này đã có trong hàng chờ duyệt."
     moi_id = max((c["id"] for c in cho), default=0) + 1
-    cho.append({"id": moi_id, "thoi_gian": datetime.now().isoformat(timespec="seconds"), "cau": cau, "tag": tag})
+    cho.append({"id": moi_id, "thoi_gian": datetime.now().isoformat(timespec="seconds"), "cau": cau, "tag": tag,
+                "tra_loi": tra_loi})
     _ghi_json(cho, pending_path)
     return True, "Cảm ơn bạn! Câu hỏi đã được gửi, quản trị viên sẽ duyệt rồi train lại bot."
 
@@ -89,9 +100,12 @@ def duyet(
     intents_path: Path = config.INTENTS_PATH,
     pending_path: Path = config.PENDING_PATH,
 ) -> int:
-    """Thêm các câu có id trong `ids` vào patterns của intent tương ứng, bỏ khỏi hàng chờ.
+    """Áp dụng các câu có id trong `ids` vào dữ liệu rồi bỏ khỏi hàng chờ.
 
-    Trả về số câu đã thêm. Câu trùng với câu đã có hoặc thuộc intent đã bị xóa thì chỉ bỏ khỏi hàng chờ.
+    - Câu hỏi chưa có thì thêm vào `patterns` của intent.
+    - Có câu trả lời thì ghi cặp hỏi–đáp vào `qa` của intent; câu hỏi (bỏ dấu) đã có trong `qa` của bất kỳ
+      intent nào thì thay câu trả lời cũ, nên dạy lại cùng câu hỏi là cách cập nhật câu trả lời.
+    Trả về số câu đã làm thay đổi dữ liệu. Câu trùng hoàn toàn hoặc thuộc intent đã bị xóa chỉ bị bỏ khỏi hàng chờ.
     """
     ids = {int(i) for i in ids}
     cho = doc_cho_duyet(pending_path)
@@ -104,15 +118,33 @@ def duyet(
         if c["id"] not in ids:
             con_lai.append(c)
             continue
+        if c["tag"] not in theo_tag:
+            continue
+        doi = False
         khoa = normalize(c["cau"])
-        if c["tag"] in theo_tag and khoa not in da_co:
+        if khoa not in da_co:
             theo_tag[c["tag"]]["patterns"].append(c["cau"])
             da_co.add(khoa)
-            so_them += 1
+            doi = True
+        if c.get("tra_loi"):
+            doi = _ghi_qa(data["intents"], theo_tag[c["tag"]], c["cau"], c["tra_loi"]) or doi
+        so_them += doi
     if so_them:
         _ghi_json(data, intents_path)
     _ghi_json(con_lai, pending_path)
     return so_them
+
+
+def _ghi_qa(intents: list[dict], dich: dict, cau: str, tra_loi: str) -> bool:
+    """Ghi cặp hỏi–đáp vào `dich["qa"]`, bỏ cặp cũ cùng câu hỏi (bỏ dấu) ở mọi intent. Trả về True nếu dữ liệu đổi."""
+    khoa = normalize_no_accents(cau)
+    cu = [(it, q) for it in intents for q in it.get("qa", []) if normalize_no_accents(q["cau"]) == khoa]
+    if len(cu) == 1 and cu[0][0] is dich and cu[0][1]["tra_loi"] == tra_loi:
+        return False
+    for it, q in cu:
+        it["qa"].remove(q)
+    dich.setdefault("qa", []).append({"cau": cau, "tra_loi": tra_loi})
+    return True
 
 
 def xoa(ids: list[int], pending_path: Path = config.PENDING_PATH) -> int:

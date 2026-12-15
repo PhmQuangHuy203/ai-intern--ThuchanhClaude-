@@ -251,3 +251,36 @@ def test_log_nhan_str_cho_log_path(tmp_path):
 ])
 def test_la_cau_noi_tiep(cau, ky_vong):
     assert IntentBot._la_cau_noi_tiep(cau) is ky_vong
+
+
+# ---- Cặp hỏi–đáp đã dạy (mục "qa") ----
+
+def _bot_qa(tmp_path, bang=None):
+    intents = [dict(it) for it in INTENTS]
+    intents[1] = {**intents[1], "qa": [{"cau": "mật khẩu mới của công ty là gì",
+                                         "tra_loi": "Mật khẩu mới là 88888888."}]}
+    return IntentBot(ModelGia(bang or {}), intents, 0.6, log_path=tmp_path / "unknown.csv")
+
+
+@pytest.mark.parametrize("cau", [
+    "mật khẩu mới của công ty là gì",
+    "Mật khẩu mới của công ty là gì?",   # khác hoa thường, dấu câu
+    "mat khau moi cua cong ty la gi",    # không dấu
+    "mật khẩu mới công ty là gì",        # thiếu một từ, vẫn đủ giống
+])
+def test_cau_gan_giong_cap_hoi_dap_tra_dung_cau_da_day(tmp_path, cau):
+    ctx = {}
+    assert _bot_qa(tmp_path).reply(cau, ctx) == "Mật khẩu mới là 88888888."
+    assert ctx["last_intent"] == "wifi"
+
+
+def test_cau_khac_xa_cap_hoi_dap_van_di_qua_model(tmp_path):
+    bot = _bot_qa(tmp_path, {"wifi dành cho khách": ("wifi", 0.9)})
+    assert bot.reply("wifi dành cho khách", {}) == "Khách dùng CTY-Guest."
+
+
+def test_cap_hoi_dap_khong_ghi_unknown_du_model_khong_chac(tmp_path):
+    # ModelGia trả (wifi, 0.3) cho câu lạ: dưới ngưỡng, nhưng câu khớp cặp hỏi–đáp nên không hỏi lại
+    bot = _bot_qa(tmp_path)
+    assert bot.reply("mat khau moi cua cong ty la gi", {}) != CLARIFY
+    assert not (tmp_path / "unknown.csv").exists()

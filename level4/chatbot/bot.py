@@ -14,6 +14,7 @@ import json
 import random
 import re
 from datetime import datetime
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import config
@@ -27,6 +28,9 @@ FOLLOWUP_MARKERS = ("con", "thi sao", "the con", "vay thi", "con ve", "neu")
 # Câu ngắn (ít từ) cũng có thể là câu nối tiếp, ví dụ "thứ bảy?"
 SHORT_WORDS = 4
 UNKNOWN_HEADER = ["thoi_gian", "cau", "intent_du_doan", "prob"]
+# Độ giống tối thiểu (0–1, so trên chuỗi đã bỏ dấu) để dùng câu trả lời của một cặp hỏi–đáp đã dạy.
+# Cao để chỉ khớp câu gần như y hệt ("mat khau moi cua cong ty la gi" ~ "mat khau moi cong ty la gi").
+QA_RATIO = 0.85
 
 
 def load_classifier(models_dir: Path = config.MODELS_DIR) -> tuple[object, dict]:
@@ -74,6 +78,11 @@ class IntentBot:
             tag: [(normalize_no_accents(k), v) for k, v in it.get("followups", {}).items()]
             for tag, it in self.intents.items()
         }
+        # Cặp hỏi–đáp được dạy qua giao diện (mục "qa" của intent): (tag, câu bỏ dấu, câu trả lời)
+        self._qa = [
+            (tag, normalize_no_accents(q["cau"]), q["tra_loi"])
+            for tag, it in self.intents.items() for q in it.get("qa", [])
+        ]
 
     @classmethod
     def from_models(cls, models_dir: Path = config.MODELS_DIR, threshold: float | None = None,
@@ -103,6 +112,15 @@ class IntentBot:
                 return tra_loi
         return None
 
+    def _hoi_dap(self, text_khong_dau: str) -> tuple[str, str] | None:
+        """(tag, câu trả lời) của cặp hỏi–đáp giống câu hỏi nhất, nếu đủ giống (>= QA_RATIO)."""
+        tot_nhat, diem_cao = None, QA_RATIO
+        for tag, cau, tra_loi in self._qa:
+            diem = SequenceMatcher(None, text_khong_dau, cau).ratio()
+            if diem >= diem_cao:
+                tot_nhat, diem_cao = (tag, tra_loi), diem
+        return tot_nhat
+
     @staticmethod
     def _la_cau_noi_tiep(text_khong_dau: str) -> bool:
         return len(text_khong_dau.split()) <= SHORT_WORDS or any(
@@ -116,6 +134,13 @@ class IntentBot:
         if not text or not text.strip():
             return EMPTY
         khong_dau = normalize_no_accents(text)
+
+        # 0. Câu gần giống một cặp hỏi–đáp đã được duyệt -> trả đúng câu trả lời đã dạy
+        qa = self._hoi_dap(khong_dau)
+        if qa:
+            ctx["last_intent"] = qa[0]
+            return qa[1]
+
         intent, prob = self.predict(text)
         truoc = ctx.get("last_intent")
 

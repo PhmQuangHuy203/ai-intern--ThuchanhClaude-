@@ -3,8 +3,10 @@
 Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên câu nối tiếp như
 "còn thứ Bảy thì sao?" chỉ dựa vào câu trước của chính người đó.
 
-- Tab "Chat": hỏi đáp; mục "Dạy bot" để người dùng gửi câu kèm chủ đề đúng vào hàng chờ duyệt.
-- Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ, train lại và nạp model mới.
+- Tab "Chat": hỏi đáp; mục "Dạy bot" để người dùng gửi câu kèm chủ đề đúng (và câu trả lời nếu muốn)
+  vào hàng chờ duyệt.
+- Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
+  ngay), train lại và nạp model mới.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -28,7 +30,7 @@ VI_DU = [
     "Làm thêm ngày lễ tính lương sao?",
     "Thời tiết hôm nay thế nào?",
 ]
-COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag"]
+COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag", "tra_loi"]
 
 
 def thong_tin_model() -> str:
@@ -63,18 +65,22 @@ def xoa():
     return [], {}
 
 
-def gui_day_bot(cau: str, tag: str | None):
-    _, thong_bao = teach.them_cho_duyet(cau, tag or "")
-    return thong_bao
+def gui_day_bot(cau: str, tag: str | None, tra_loi: str):
+    ok, thong_bao = teach.them_cho_duyet(cau, tag or "", tra_loi=tra_loi)
+    # Gửi được thì xóa ô câu trả lời để lần dạy sau không gửi nhầm câu trả lời cũ
+    return thong_bao, ("" if ok else gr.update())
 
 
 # ---- Tab Quản trị ----
 
 def _bang_cho_duyet():
     cho = teach.doc_cho_duyet()
-    bang = [[c[k] for k in COT_CHO_DUYET] for c in cho]
-    chon = gr.update(choices=[(f"#{c['id']} [{c['tag']}] {c['cau']}", c["id"]) for c in cho], value=[])
-    return bang, chon
+    bang = [[c.get(k, "") for k in COT_CHO_DUYET] for c in cho]
+    nhan = [
+        (f"#{c['id']} [{c['tag']}] {c['cau']}" + (f" → {c['tra_loi']}" if c.get("tra_loi") else ""), c["id"])
+        for c in cho
+    ]
+    return bang, gr.update(choices=nhan, value=[])
 
 
 def dang_nhap(mat_khau: str):
@@ -97,12 +103,19 @@ def lam_moi(da_dang_nhap: bool):
 
 
 def duyet_cau(da_dang_nhap: bool, ids: list[int]):
+    """Ghi câu đã duyệt vào intents.json rồi nạp lại bot: cặp hỏi–đáp có hiệu lực ngay, chưa cần train."""
+    global BOT
     if not da_dang_nhap:
         return [], gr.update(choices=[], value=[]), "Chưa đăng nhập."
     if not ids:
         return *_bang_cho_duyet(), "Chưa chọn câu nào."
     n = teach.duyet(ids)
-    return *_bang_cho_duyet(), f"Đã thêm {n} câu vào data/intents.json. Bấm \"Train lại\" để bot học câu mới."
+    if n:
+        BOT = IntentBot.from_models()
+    return *_bang_cho_duyet(), (
+        f"Đã cập nhật {n} câu vào data/intents.json. Câu hỏi có kèm câu trả lời được dùng ngay; "
+        "bấm \"Train lại\" để bot nhận ra cả những cách hỏi tương tự."
+    )
 
 
 def xoa_cau(da_dang_nhap: bool, ids: list[int]):
@@ -146,9 +159,14 @@ with gr.Blocks(title="Chatbot nội bộ") as demo:
         nut_xoa = gr.Button("Xóa hội thoại")
 
         with gr.Accordion("🧑‍🏫 Dạy bot: bot trả lời sai hoặc chưa hiểu?", open=False) as mo_day:
-            gr.Markdown("Chọn đúng chủ đề cho câu hỏi. Câu sẽ được quản trị viên duyệt trước khi bot học.")
+            gr.Markdown(
+                "Chọn đúng chủ đề cho câu hỏi. Có thể nhập câu trả lời bot nên dùng cho đúng câu hỏi này. "
+                "Quản trị viên duyệt trước khi bot học."
+            )
             day_cau = gr.Textbox(label="Câu hỏi")
             day_tag = gr.Dropdown(choices=lua_chon_chu_de(), label="Chủ đề đúng", value=None)
+            day_tra_loi = gr.Textbox(label="Câu trả lời đúng (không bắt buộc)", lines=2,
+                                     placeholder="Ví dụ: Mật khẩu wifi mới của công ty là 88888888.")
             nut_day = gr.Button("Gửi để duyệt")
             day_kq = gr.Markdown()
 
@@ -174,7 +192,7 @@ with gr.Blocks(title="Chatbot nội bộ") as demo:
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
     nut_xoa.click(xoa, None, [chat, ctx])
-    nut_day.click(gui_day_bot, [day_cau, day_tag], day_kq)
+    nut_day.click(gui_day_bot, [day_cau, day_tag, day_tra_loi], [day_kq, day_tra_loi])
 
     # Quản trị
     ds_cho = [bang_cho, chon_cau, qt_kq]
