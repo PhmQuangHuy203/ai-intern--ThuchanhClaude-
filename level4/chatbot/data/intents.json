@@ -463,6 +463,50 @@
         "mất thẻ": "Mất thẻ xe, bạn báo bảo vệ ở cổng hầm và mang giấy đăng ký xe để lấy xe, sau đó làm lại thẻ ở phòng Hành chính.",
         "qua đêm": "Bãi xe không nhận gửi qua đêm. Trường hợp đặc biệt cần báo trước với bảo vệ."
       }
+    },
+    {
+      "tag": "hoi_tham",
+      "chi_theo_tu_khoa": true,
+      "patterns": [
+        "Thời tiết hôm nay thế nào?",
+        "Trời có mưa không bạn?",
+        "Ngoài trời đang nắng hay mưa vậy?",
+        "thoi tiet the nao vay",
+        "trời bên ngoài nóng không bot",
+        "Mai có mưa không?",
+        "Bây giờ là mấy giờ rồi?",
+        "Hôm nay là thứ mấy?",
+        "Hôm nay ngày bao nhiêu?",
+        "may gio roi ban",
+        "nay ngay may roi",
+        "Cho mình hỏi giờ hiện tại",
+        "Bạn có khỏe không?",
+        "Dạo này bạn thế nào?",
+        "Bạn vẫn ổn chứ?",
+        "ban khoe khong",
+        "bot có mệt không",
+        "xem giúp mình bây giờ là mấy giờ"
+      ],
+      "responses": [
+        "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?",
+        "Mình là bot nên không biết mệt đâu 😄 Bạn nhớ nghỉ giải lao và uống đủ nước nhé. Cần hỏi gì về công ty cứ nhắn mình.",
+        "Cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!"
+      ],
+      "followups": {
+        "mấy giờ": "Bây giờ là {gio}, {thu} ngày {ngay}.",
+        "giờ hiện tại": "Bây giờ là {gio}, {thu} ngày {ngay}.",
+        "mấy h": "Bây giờ là {gio}, {thu} ngày {ngay}.",
+        "thứ mấy": "Hôm nay là {thu}, ngày {ngay}.",
+        "ngày mấy": "Hôm nay là {thu}, ngày {ngay}.",
+        "ngày bao nhiêu": "Hôm nay là {thu}, ngày {ngay}.",
+        "thời tiết": "Mình là trợ lý nội bộ nên không xem được dự báo thời tiết, bạn mở ứng dụng thời tiết trên điện thoại nhé. Trời mưa thì nhớ mang áo mưa, xe máy gửi ở hầm B1 nên không lo ướt xe!",
+        "trời": "Mình là trợ lý nội bộ nên không xem được dự báo thời tiết, bạn mở ứng dụng thời tiết trên điện thoại nhé. Trời mưa thì nhớ mang áo mưa, xe máy gửi ở hầm B1 nên không lo ướt xe!",
+        "có mưa": "Mình là trợ lý nội bộ nên không xem được dự báo thời tiết, bạn mở ứng dụng thời tiết trên điện thoại nhé. Trời mưa thì nhớ mang áo mưa, xe máy gửi ở hầm B1 nên không lo ướt xe!",
+        "khỏe": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?",
+        "mệt": "Mình là bot nên không biết mệt đâu 😄 Bạn nhớ nghỉ giải lao và uống đủ nước nhé. Cần hỏi gì về công ty cứ nhắn mình.",
+        "ổn": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!",
+        "dạo này": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!"
+      }
     }
   ]
 }

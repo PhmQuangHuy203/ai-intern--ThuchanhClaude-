@@ -1,6 +1,6 @@
 # Câu ngoài phạm vi: chatbot phải HỎI LẠI chứ không trả lời bừa.
 # Không dùng để train; chỉ dùng để chọn ngưỡng tin cậy và đánh giá bot.
-Thời tiết hôm nay thế nào?
+Ai viết Truyện Kiều?
 Giá vàng hôm nay bao nhiêu?
 Tối nay ăn gì?
 Kể chuyện cười đi
@@ -15,18 +15,18 @@ Làm sao để giảm cân nhanh?
 Thủ đô của Úc là gì?
 Bạn bao nhiêu tuổi?
 Hát cho mình nghe một bài
-Mai có mưa không?
+Gợi ý quà sinh nhật cho mẹ
 Tỷ giá đô la hôm nay
 Công thức nấu phở bò
 Đặt vé máy bay đi Đà Nẵng giúp mình
 Cách chơi cờ vua
-thoi tiet ha noi
+cach trong cay xuong rong
 an trua o dau ngon
 gia xang hom nay
 ai la tong thong my
 lam the nao de hoc tieng anh nhanh
 Bạn có người yêu chưa?
 Xe máy bị thủng lốp thì làm sao?
-Hôm nay là thứ mấy?
+Giải thích thuyết tương đối giúp mình
 Mèo ăn được socola không?
 Nên đi du lịch Đà Lạt hay Sapa?

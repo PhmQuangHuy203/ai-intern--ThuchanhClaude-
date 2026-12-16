@@ -1,6 +1,6 @@
 # Chatbot nội bộ – phân loại intent tiếng Việt
 
-Chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, làm thêm giờ, liên hệ HR, gửi xe, tuyển dụng) bằng model **tự train**, không gọi API LLM. Bot hỏi lại khi không chắc, nhớ ngữ cảnh câu trước ("còn thứ Bảy thì sao?") và ghi các câu chưa hiểu vào `logs/unknown.csv`.
+Chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, làm thêm giờ, liên hệ HR, gửi xe, tuyển dụng; thêm câu hỏi thăm về thời tiết, ngày giờ, sức khỏe) bằng model **tự train**, không gọi API LLM. Bot hỏi lại khi không chắc, nhớ ngữ cảnh câu trước ("còn thứ Bảy thì sao?") và ghi các câu chưa hiểu vào `logs/unknown.csv`.
 
 ## Chạy trên máy chỉ có Docker
 
@@ -30,13 +30,13 @@ Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các
 
 | | |
 |---|---|
-| Dữ liệu | 14 chủ đề, 258 câu (sau khi bỏ trùng): 206 train, 52 test, 30 câu ngoài phạm vi |
-| Model được chọn | `mlp_h256_lr5e-3_d0.2`: MLP PyTorch (H=256, lr 0.005, dropout 0.2) trên TF-IDF n-gram ký tự đã bỏ dấu, chọn theo macro-F1 CV cao nhất (0.877) |
-| Accuracy trên tập test | **88.5%**, macro-F1 0.874 (52 câu, mục tiêu ≥ 85%) |
-| Baseline tốt nhất | TF-IDF ký tự bỏ dấu + LogisticRegression: macro-F1 CV 0.857, accuracy test 88.5% |
-| Ngưỡng hỏi lại | 0.60 (chọn bằng CV trên train và `data/oos.txt`): hỏi lại 8% câu test, 87% câu ngoài phạm vi |
+| Dữ liệu | 15 chủ đề, 276 câu (sau khi bỏ trùng): 220 train, 56 test, 30 câu ngoài phạm vi |
+| Model được chọn | `baseline_char_noaccent`: TF-IDF n-gram ký tự đã bỏ dấu + LogisticRegression, chọn theo macro-F1 CV cao nhất (0.847; MLP tốt nhất 0.845) |
+| Accuracy trên tập test | **91.1%**, macro-F1 0.912 (56 câu, mục tiêu ≥ 85%) |
+| MLP tốt nhất | `mlp_h256_lr1e-3_d0.5`: macro-F1 CV 0.845, accuracy test 91.1% |
+| Ngưỡng hỏi lại | 0.35 (chọn bằng CV trên train và `data/oos.txt`): hỏi lại 18% câu test, 77% câu ngoài phạm vi theo xác suất; tính thêm quy tắc từ khóa của chủ đề hỏi thăm thì bot hỏi lại 28/30 câu ngoài phạm vi |
 
-Kết quả train ngày 2026-12-16. Accuracy thấp hơn lần đầu (97.7% với 12 chủ đề, 44 câu test) vì đã thêm 2 chủ đề `gui_xe`, `tuyen_dung` và các câu dạy qua giao diện. Tập test chỉ có 52 câu, nên mỗi câu sai làm giảm khoảng 2%.
+Kết quả train ngày 2026-12-16, sau khi thêm chủ đề `hoi_tham` (hỏi thăm thời tiết, ngày giờ, sức khỏe). Tập test chỉ có 56 câu, mỗi câu sai làm accuracy giảm khoảng 1.8%, nên model được chọn theo CV trên train chứ không theo test. Chủ đề `hoi_tham` trả lời giờ và ngày thật (giờ Việt Nam). Bot không có dữ liệu thời tiết nên chỉ gợi ý xem ứng dụng thời tiết. Chủ đề này chỉ trả lời khi câu có từ khóa (`"chi_theo_tu_khoa": true`); không có thì bot hỏi lại.
 
 Chi tiết (so sánh baseline với MLP, bảng cấu hình, confusion matrix, loss curve, bảng ngưỡng) nằm trong [MODEL_REPORT.md](MODEL_REPORT.md). Quá trình làm và bài học nằm trong [REPORT.md](REPORT.md).
 

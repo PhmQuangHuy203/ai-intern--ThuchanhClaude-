@@ -37,9 +37,9 @@ TEN_CHU_DE = {
     "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
     "cham_cong": "chấm công", "bao_hiem": "bảo hiểm", "dong_phuc": "đồng phục", "phong_hop": "phòng họp",
     "tang_ca": "làm thêm giờ", "lien_he_hr": "liên hệ Nhân sự", "tuyen_dung": "tuyển dụng", "gui_xe": "gửi xe",
-    "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt",
+    "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt", "hoi_tham": "hỏi thăm (thời tiết, ngày giờ, sức khỏe)",
 }
-KHONG_GIOI_THIEU = {"chao_hoi", "tam_biet"}  # chủ đề không cần kể trong lời chào
+KHONG_GIOI_THIEU = {"chao_hoi", "tam_biet", "hoi_tham"}  # chủ đề không cần kể trong lời chào
 
 
 def ten_chu_de(tag: str) -> str:

@@ -13,7 +13,7 @@ import csv
 import json
 import random
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import config
@@ -27,6 +27,9 @@ FOLLOWUP_MARKERS = ("con", "thi sao", "the con", "vay thi", "con ve", "neu")
 # Câu ngắn (ít từ) cũng có thể là câu nối tiếp, ví dụ "thứ bảy?"
 SHORT_WORDS = 4
 UNKNOWN_HEADER = ["thoi_gian", "cau", "intent_du_doan", "prob"]
+# Giờ Việt Nam (UTC+7, không đổi giờ mùa hè). Container chạy giờ UTC nên phải đổi khi trả lời giờ.
+GIO_VN = timezone(timedelta(hours=7), "ICT")
+THU = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 # Độ giống cosine tối thiểu (0–1) giữa câu hỏi và một cặp hỏi–đáp đã dạy để dùng câu trả lời đã dạy.
 # So bằng TF-IDF từ + cặp từ trên chuỗi bỏ dấu; IDF tính trên mọi câu mẫu nên từ chung chung
 # ("toi", "muon", "la gi") ít trọng số. Đo trên dữ liệu 2026-12-16: câu cùng ý 0.54–0.83,
@@ -51,6 +54,19 @@ def load_classifier(models_dir: Path = config.MODELS_DIR) -> tuple[object, dict]
     import joblib
 
     return joblib.load(models_dir / "baseline.joblib"), best
+
+
+def dien_thoi_gian(cau: str, luc: datetime | None = None) -> str:
+    """Thay {gio}, {thu}, {ngay} trong câu trả lời bằng thời điểm hiện tại (giờ Việt Nam).
+
+    Dùng str.replace thay cho str.format để câu trả lời có dấu ngoặc nhọn khác không bị lỗi.
+    """
+    if "{" not in cau:
+        return cau
+    luc = luc or datetime.now(GIO_VN)
+    return (cau.replace("{gio}", luc.strftime("%H:%M"))
+               .replace("{thu}", THU[luc.weekday()])
+               .replace("{ngay}", luc.strftime("%d/%m/%Y")))
 
 
 def _co_tu(text_khong_dau: str, cum: str) -> bool:
@@ -136,6 +152,9 @@ class IntentBot:
     # ---- trả lời ----
     def reply(self, text: str, ctx: dict | None = None) -> str:
         """Câu trả lời cho `text`. `ctx` (dict của phiên) được cập nhật `last_intent`."""
+        return dien_thoi_gian(self._reply(text, ctx))
+
+    def _reply(self, text: str, ctx: dict | None = None) -> str:
         ctx = {} if ctx is None else ctx
         if not text or not text.strip():
             return EMPTY
@@ -161,9 +180,15 @@ class IntentBot:
             self._log_unknown(text, intent, prob)
             return CLARIFY
 
-        # 3. Chắc chắn -> câu trả lời cụ thể trong followups nếu có từ khóa, không thì câu mẫu
+        # 3. Chắc chắn -> câu trả lời cụ thể trong followups nếu có từ khóa, không thì câu mẫu.
+        # Intent có "chi_theo_tu_khoa" (như hoi_tham) dễ hút câu ngoài lề ("giá vàng hôm nay"),
+        # nên chỉ trả lời khi câu có từ khóa trong followups; không có thì hỏi lại như câu chưa hiểu.
+        tl = self._followup(intent, khong_dau)
+        if tl is None and self.intents[intent].get("chi_theo_tu_khoa"):
+            self._log_unknown(text, intent, prob)
+            return CLARIFY
         ctx["last_intent"] = intent
-        return self._followup(intent, khong_dau) or self._rng.choice(self.intents[intent]["responses"])
+        return tl or self._rng.choice(self.intents[intent]["responses"])
 
     def _log_unknown(self, text: str, intent: str, prob: float) -> None:
         """Ghi câu chưa hiểu vào CSV (tạo header nếu file mới)."""

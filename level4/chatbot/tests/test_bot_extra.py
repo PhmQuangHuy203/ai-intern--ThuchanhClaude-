@@ -307,3 +307,42 @@ def test_khong_co_cap_hoi_dap_thi_bo_qua_buoc_so_khop(tmp_path):
     bot = IntentBot(ModelGia({"wifi tên gì": ("wifi", 0.9)}), INTENTS, 0.6, log_path=None)
     assert bot._hoi_dap("wifi ten gi") is None
     assert bot.reply("wifi tên gì", {}) == "Wifi là CTY-Staff."
+
+
+# ---- điền thời gian vào câu trả lời (chủ đề hoi_tham) ----
+def test_dien_thoi_gian_thay_gio_thu_ngay():
+    from datetime import datetime
+
+    from bot import GIO_VN, dien_thoi_gian
+
+    luc = datetime(2026, 12, 16, 9, 5, tzinfo=GIO_VN)  # thứ Tư
+    assert dien_thoi_gian("Bây giờ là {gio}, {thu} ngày {ngay}.", luc) == \
+        "Bây giờ là 09:05, thứ Tư ngày 16/12/2026."
+
+
+def test_dien_thoi_gian_giu_nguyen_cau_khong_co_cho_trong():
+    from bot import dien_thoi_gian
+
+    assert dien_thoi_gian("Giờ làm 8:00 – 17:30 {khác}") == "Giờ làm 8:00 – 17:30 {khác}"
+
+
+# ---- intent "chi_theo_tu_khoa" (hoi_tham): không có từ khóa thì hỏi lại ----
+def _bot_tu_khoa(tmp_path, bang):
+    intents = [dict(it) for it in INTENTS]
+    intents[1] = {**intents[1], "chi_theo_tu_khoa": True}  # wifi chỉ trả lời theo từ khóa
+    return IntentBot(ModelGia(bang), intents, 0.6, log_path=tmp_path / "unknown.csv")
+
+
+def test_chi_theo_tu_khoa_co_tu_khoa_thi_tra_loi_followup(tmp_path):
+    bot = _bot_tu_khoa(tmp_path, {"wifi cho khách": ("wifi", 0.9)})
+    ctx = {}
+    assert bot.reply("wifi cho khách", ctx) == "Khách dùng CTY-Guest."
+    assert ctx["last_intent"] == "wifi"
+
+
+def test_chi_theo_tu_khoa_khong_co_tu_khoa_thi_hoi_lai_va_ghi_log(tmp_path):
+    bot = _bot_tu_khoa(tmp_path, {"giá vàng hôm nay": ("wifi", 0.9)})
+    ctx = {}
+    assert bot.reply("giá vàng hôm nay", ctx) == CLARIFY
+    assert "last_intent" not in ctx
+    assert _doc_log(tmp_path / "unknown.csv")[-1][1] == "giá vàng hôm nay"
