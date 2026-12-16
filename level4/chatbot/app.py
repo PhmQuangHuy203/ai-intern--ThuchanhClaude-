@@ -22,24 +22,49 @@ from bot import CLARIFY, IntentBot
 
 BOT = IntentBot.from_models()
 
+ASSETS = config.BASE_DIR / "assets"
 VI_DU = [
     "Mỗi năm được nghỉ phép bao nhiêu ngày?",
     "giờ làm việc thế nào?",
     "còn thứ Bảy thì sao?",
     "pass wifi cty la gi",
-    "Làm thêm ngày lễ tính lương sao?",
+    "tôi muốn xin việc",
     "Thời tiết hôm nay thế nào?",
 ]
 COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag", "tra_loi"]
+# Tên dễ đọc của từng chủ đề; tag mới chưa có ở đây thì hiện tag (bỏ dấu gạch dưới)
+TEN_CHU_DE = {
+    "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
+    "cham_cong": "chấm công", "bao_hiem": "bảo hiểm", "dong_phuc": "đồng phục", "phong_hop": "phòng họp",
+    "tang_ca": "làm thêm giờ", "lien_he_hr": "liên hệ Nhân sự", "tuyen_dung": "tuyển dụng", "gui_xe": "gửi xe",
+    "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt",
+}
+KHONG_GIOI_THIEU = {"chao_hoi", "tam_biet"}  # chủ đề không cần kể trong lời chào
+
+
+def ten_chu_de(tag: str) -> str:
+    return TEN_CHU_DE.get(tag, tag.replace("_", " "))
+
+
+def loi_chao() -> list[dict]:
+    """Tin nhắn đầu tiên của bot, liệt kê các chủ đề đang có (tự cập nhật khi thêm chủ đề)."""
+    chu_de = [ten_chu_de(t) for t in BOT.intents if t not in KHONG_GIOI_THIEU]
+    return [{"role": "assistant", "content": (
+        "Xin chào! Mình là trợ lý nội bộ của công ty. Mình có thể giúp bạn về "
+        f"{', '.join(chu_de)}. Bạn cần hỏi gì? (Gõ không dấu cũng được.)"
+    )}]
 
 
 def thong_tin_model() -> str:
-    return f"<small>Model: `{BOT.model_name}` · ngưỡng hỏi lại: {BOT.threshold:.2f}</small>"
+    return f"Model `{BOT.model_name}` · ngưỡng hỏi lại {BOT.threshold:.2f}"
 
 
 def lua_chon_chu_de() -> list[tuple[str, str]]:
-    """(nhãn hiển thị, tag) cho dropdown: tag kèm một câu mẫu để người dùng dễ hiểu."""
-    return [(f"{tag} – {it['patterns'][0]}", tag) for tag, it in BOT.intents.items() if it["patterns"]]
+    """(nhãn hiển thị, tag) cho dropdown: tên chủ đề kèm một câu mẫu để người dùng dễ hiểu."""
+    return [
+        (f"{ten_chu_de(tag)} – ví dụ: {it['patterns'][0]}", tag)
+        for tag, it in BOT.intents.items() if it["patterns"]
+    ]
 
 
 # ---- Tab Chat ----
@@ -62,7 +87,7 @@ def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict):
 
 
 def xoa():
-    return [], {}
+    return loi_chao(), {}
 
 
 def gui_day_bot(cau: str, tag: str | None, tra_loi: str):
@@ -139,26 +164,100 @@ def train_lai(da_dang_nhap: bool):
     return log, thong_tin_model(), gr.update(choices=lua_chon_chu_de())
 
 
-with gr.Blocks(title="Chatbot nội bộ") as demo:
-    gr.Markdown(
-        "## 🤖 Chatbot nội bộ\n"
-        "Hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, "
-        "làm thêm giờ, liên hệ phòng Nhân sự. Gõ không dấu cũng được."
-    )
-    o_model = gr.Markdown(thong_tin_model())
+# ---- Giao diện ----
+# Màu chủ đạo xanh ngọc; khung chat dạng thẻ bo tròn ở giữa màn hình, giống một cửa sổ chat hỗ trợ.
+MAU = "#1fb5d3"
+CSS = f"""
+.gradio-container {{ max-width: 1000px !important; margin: 0 auto !important; }}
+body, .gradio-container {{ background: #eef3f6 !important; }}
+
+/* Thẻ chat */
+#the-chat {{ max-width: 520px; margin: 12px auto 0; background: #fff; border-radius: 26px; overflow: hidden;
+            box-shadow: 0 14px 40px rgba(20, 60, 80, .14); gap: 0 !important; padding: 0 !important;
+            border: none !important; }}
+#dau-chat {{ background: {MAU}; color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }}
+#dau-chat img {{ width: 42px; height: 42px; border-radius: 50%; background: #fff; padding: 2px; }}
+#dau-chat .ten {{ font-weight: 700; letter-spacing: .06em; font-size: 15px; }}
+#dau-chat .trang-thai {{ font-size: 12px; opacity: .95; }}
+#dau-chat .cham {{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #7dffa8;
+                  margin-right: 5px; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }}
+
+/* Bong bóng tin nhắn: bot xanh bên trái, người dùng nhạt bên phải */
+#khung-chat {{ background: #fff !important; border: none !important; }}
+#khung-chat .message.bot {{ background: {MAU} !important; border: none !important; color: #fff !important;
+                           border-radius: 18px 18px 18px 4px !important; text-align: left !important; }}
+#khung-chat .message.bot * {{ color: #fff !important; }}
+#khung-chat .message.user {{ background: #eaf6f9 !important; border: none !important; color: #23323f !important;
+                            border-radius: 18px 18px 4px 18px !important; }}
+#khung-chat .message.user * {{ color: #23323f !important; }}
+#khung-chat .avatar-container img {{ border-radius: 50%; }}
+
+/* Thanh nhập */
+#thanh-nhap {{ border-top: 1px solid #e6edf1; padding: 10px 14px !important; align-items: center !important;
+              gap: 8px !important; background: #fff; }}
+#o-nhap textarea {{ border-radius: 999px !important; background: #f3f7f9 !important; border: none !important;
+                   padding: 10px 16px !important; color: #23323f !important; }}
+#nut-gui {{ min-width: 44px !important; max-width: 44px !important; height: 44px; border-radius: 50% !important;
+           background: {MAU} !important; color: #fff !important; font-size: 18px; padding: 0 !important; }}
+
+/* Gợi ý và chân thẻ */
+#goi-y {{ padding: 4px 14px 0 !important; background: #fff; }}
+#goi-y button {{ border-radius: 999px !important; font-size: 13px !important; }}
+#chan-chat {{ padding: 6px 16px 12px !important; align-items: center !important; background: #fff;
+             justify-content: space-between; }}
+#chan-chat .prose, #chan-chat p {{ font-size: 11px !important; color: #8a99a6 !important; margin: 0; }}
+#nut-xoa {{ max-width: 150px; font-size: 12px !important; background: transparent !important;
+           color: #6b7c8a !important; border: 1px solid #dbe4ea !important; border-radius: 999px !important; }}
+
+/* Dạy bot: thẻ riêng, cùng bề rộng với khung chat */
+#day-bot {{ max-width: 520px; margin: 14px auto 0; border-radius: 18px !important; background: #fff !important; }}
+"""
+# Ép giao diện sáng để khớp màu thiết kế (trình duyệt đang chế độ tối thì Gradio tự chuyển sang tối)
+EP_GIAO_DIEN_SANG = """
+() => {
+  const url = new URL(window.location);
+  if (url.searchParams.get('__theme') !== 'light') {
+    url.searchParams.set('__theme', 'light');
+    window.location.replace(url.href);
+  }
+}
+"""
+DAU_CHAT = """
+<div id="dau-chat">
+  <img src="/gradio_api/file={bot}" alt="bot">
+  <div>
+    <div class="ten">TRỢ LÝ NỘI BỘ</div>
+    <div class="trang-thai"><span class="cham"></span>Online · trả lời ngay</div>
+  </div>
+</div>
+""".format(bot=ASSETS / "bot.svg")
+
+theme = gr.themes.Soft(primary_hue="cyan", radius_size="lg",
+                       font=["Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"])
+
+with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DIEN_SANG) as demo:
     ctx = gr.State({})  # ngữ cảnh riêng từng phiên (last_intent)
     da_dang_nhap = gr.State(False)  # đăng nhập Quản trị, riêng từng phiên
 
-    with gr.Tab("Chat"):
-        chat = gr.Chatbot(type="messages", height=430, label="Hội thoại")
-        with gr.Row():
-            o_nhap = gr.Textbox(placeholder="Nhập câu hỏi rồi nhấn Enter…", show_label=False, scale=5,
-                                autofocus=True)
-            nut_gui = gr.Button("Gửi", variant="primary", scale=1)
-        gr.Examples(VI_DU, inputs=o_nhap, label="Câu hỏi mẫu")
-        nut_xoa = gr.Button("Xóa hội thoại")
+    with gr.Tab("💬 Chat"):
+        with gr.Column(elem_id="the-chat"):
+            gr.HTML(DAU_CHAT)
+            chat = gr.Chatbot(
+                value=loi_chao(), type="messages", height=440, show_label=False, container=False,
+                elem_id="khung-chat", layout="bubble",
+                avatar_images=(str(ASSETS / "user.svg"), str(ASSETS / "bot.svg")),
+            )
+            with gr.Row(elem_id="thanh-nhap"):
+                o_nhap = gr.Textbox(placeholder="Nhập câu hỏi…", show_label=False, container=False, scale=8,
+                                    autofocus=True, elem_id="o-nhap")
+                nut_gui = gr.Button("➤", scale=0, elem_id="nut-gui")
+            with gr.Column(elem_id="goi-y"):
+                gr.Examples(VI_DU, inputs=o_nhap, label="Gợi ý câu hỏi")
+            with gr.Row(elem_id="chan-chat"):
+                o_model = gr.Markdown(thong_tin_model())
+                nut_xoa = gr.Button("🗑 Xóa hội thoại", size="sm", scale=0, elem_id="nut-xoa")
 
-        with gr.Accordion("🧑‍🏫 Dạy bot: bot trả lời sai hoặc chưa hiểu?", open=False) as mo_day:
+        with gr.Accordion("🧑‍🏫 Dạy bot: bot trả lời sai hoặc chưa hiểu?", open=False, elem_id="day-bot") as mo_day:
             gr.Markdown(
                 "Chọn đúng chủ đề cho câu hỏi. Có thể nhập câu trả lời bot nên dùng cho đúng câu hỏi này. "
                 "Quản trị viên duyệt trước khi bot học."
@@ -167,10 +266,10 @@ with gr.Blocks(title="Chatbot nội bộ") as demo:
             day_tag = gr.Dropdown(choices=lua_chon_chu_de(), label="Chủ đề đúng", value=None)
             day_tra_loi = gr.Textbox(label="Câu trả lời đúng (không bắt buộc)", lines=2,
                                      placeholder="Ví dụ: Mật khẩu wifi mới của công ty là 88888888.")
-            nut_day = gr.Button("Gửi để duyệt")
+            nut_day = gr.Button("Gửi để duyệt", variant="primary")
             day_kq = gr.Markdown()
 
-    with gr.Tab("Quản trị"):
+    with gr.Tab("⚙️ Quản trị"):
         with gr.Row():
             o_mat_khau = gr.Textbox(label="Mật khẩu quản trị", type="password", scale=4)
             nut_dang_nhap = gr.Button("Đăng nhập", scale=1)
@@ -192,6 +291,7 @@ with gr.Blocks(title="Chatbot nội bộ") as demo:
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
     nut_xoa.click(xoa, None, [chat, ctx])
+    chat.clear(xoa, None, [chat, ctx])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
     nut_day.click(gui_day_bot, [day_cau, day_tag, day_tra_loi], [day_kq, day_tra_loi])
 
     # Quản trị
@@ -206,4 +306,5 @@ with gr.Blocks(title="Chatbot nội bộ") as demo:
 
 if __name__ == "__main__":
     # 0.0.0.0 để truy cập được từ ngoài container
-    demo.launch(server_name="0.0.0.0", server_port=7860)
+    # allowed_paths: cho trình duyệt tải ảnh avatar trong assets/ (dùng ở thanh tiêu đề)
+    demo.launch(server_name="0.0.0.0", server_port=7860, allowed_paths=[str(ASSETS)])
