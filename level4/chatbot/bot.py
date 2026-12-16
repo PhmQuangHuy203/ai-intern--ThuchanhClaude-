@@ -13,7 +13,7 @@ import csv
 import json
 import random
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 
 import config
@@ -27,9 +27,9 @@ FOLLOWUP_MARKERS = ("con", "thi sao", "the con", "vay thi", "con ve", "neu")
 # Câu ngắn (ít từ) cũng có thể là câu nối tiếp, ví dụ "thứ bảy?"
 SHORT_WORDS = 4
 UNKNOWN_HEADER = ["thoi_gian", "cau", "intent_du_doan", "prob"]
-# Giờ Việt Nam (UTC+7, không đổi giờ mùa hè). Container chạy giờ UTC nên phải đổi khi trả lời giờ.
-GIO_VN = timezone(timedelta(hours=7), "ICT")
-THU = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
+# Giờ Việt Nam và tên thứ: khai báo ở config (dùng chung với cham_cong.py)
+GIO_VN = config.GIO_VN
+THU = config.THU
 # Độ giống cosine tối thiểu (0–1) giữa câu hỏi và một cặp hỏi–đáp đã dạy để dùng câu trả lời đã dạy.
 # So bằng TF-IDF từ + cặp từ trên chuỗi bỏ dấu; IDF tính trên mọi câu mẫu nên từ chung chung
 # ("toi", "muon", "la gi") ít trọng số. Đo trên dữ liệu 2026-12-16: câu cùng ý 0.54–0.83,

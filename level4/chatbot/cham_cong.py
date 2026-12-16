@@ -1,0 +1,299 @@
+"""Chấm công: nhân viên vào ca / tan ca bằng mã NV + mã PIN; quản trị xem bảng công và xuất Excel.
+
+- Danh sách nhân viên: `data/nhan_vien.json` (git-ignore), dạng {mã: {"ten", "pin"}}. PIN lưu dạng băm
+  PBKDF2-SHA256 có salt, không lưu PIN gốc. Quản trị thêm / sửa / xóa nhân viên ở tab Quản trị.
+- Lượt chấm: `logs/cham_cong.csv` (ma, ten, loai = vao/ra, thoi_gian ISO giờ Việt Nam), chỉ ghi thêm.
+- Bảng công tính theo giờ chuẩn trong config (8:30–17:30, nghỉ trưa 12:00–13:00): giờ vào là lượt vào
+  đầu tiên trong ngày, giờ ra là lượt tan ca cuối cùng; số giờ làm đã trừ phần trùng giờ nghỉ trưa.
+- Nhập sai PIN `SAI_TOI_DA` lần liên tiếp thì mã đó bị khóa `KHOA_GIAY` giây (chống đoán PIN).
+Không hỗ trợ ca qua đêm (vào và ra phải cùng một ngày).
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import config
+
+COT_LOG = ["ma", "ten", "loai", "thoi_gian"]
+COT_BANG = ["Ngày", "Mã NV", "Họ tên", "Giờ vào", "Giờ ra", "Số giờ làm",
+            "Đi muộn (phút)", "Về sớm (phút)", "Ghi chú"]
+COT_TONG_HOP = ["Mã NV", "Họ tên", "Số ngày công", "Tổng giờ làm",
+                "Số lần đi muộn", "Số lần về sớm", "Số ngày chưa tan ca"]
+COT_NHAN_VIEN = ["Mã NV", "Họ tên"]
+MA_HOP_LE = re.compile(r"^[A-Z0-9_-]{2,20}$")
+PIN_HOP_LE = re.compile(r"^\d{4,6}$")
+THANG_HOP_LE = re.compile(r"^\d{4}-\d{2}$")
+SAI_TOI_DA = 5
+KHOA_GIAY = 300
+_VONG_BAM = 100_000
+
+_khoa_ghi = threading.Lock()  # một lượt ghi file tại một thời điểm (app phục vụ nhiều phiên cùng lúc)
+_sai_pin: dict[str, list[float]] = {}  # mã -> các lần nhập sai PIN gần đây (time.monotonic)
+
+
+# ---- PIN ----
+
+def bam_pin(pin: str) -> str:
+    salt = secrets.token_bytes(16)
+    h = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, _VONG_BAM)
+    return f"pbkdf2${salt.hex()}${h.hex()}"
+
+
+def kiem_pin(pin: str, da_bam: str) -> bool:
+    try:
+        _, salt, h = da_bam.split("$")
+    except ValueError:
+        return False
+    thu = hashlib.pbkdf2_hmac("sha256", (pin or "").encode(), bytes.fromhex(salt), _VONG_BAM)
+    return hmac.compare_digest(thu.hex(), h)
+
+
+# ---- Nhân viên ----
+
+def chuan_hoa_ma(ma: str) -> str:
+    return (ma or "").strip().upper()
+
+
+def doc_nhan_vien(path: Path = config.NHAN_VIEN_PATH) -> dict[str, dict]:
+    path = Path(path)
+    if not path.exists() or path.stat().st_size == 0:
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _ghi_json(path: Path, data) -> None:
+    """Ghi file tạm rồi os.replace để file không bao giờ bị ghi dở."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tam = path.with_suffix(path.suffix + ".tmp")
+    with open(tam, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tam, path)
+
+
+def bang_nhan_vien(path: Path = config.NHAN_VIEN_PATH) -> list[list[str]]:
+    """[[mã, tên], ...] để hiển thị (không có PIN)."""
+    return [[ma, nv["ten"]] for ma, nv in sorted(doc_nhan_vien(path).items())]
+
+
+def luu_nhan_vien(ma: str, ten: str, pin: str, path: Path = config.NHAN_VIEN_PATH) -> tuple[bool, str]:
+    """Thêm nhân viên mới (bắt buộc có PIN) hoặc sửa nhân viên cũ (PIN để trống thì giữ PIN cũ)."""
+    ma, ten, pin = chuan_hoa_ma(ma), (ten or "").strip(), (pin or "").strip()
+    if not MA_HOP_LE.match(ma):
+        return False, "Mã NV chỉ gồm chữ, số, '-' hoặc '_', dài 2–20 ký tự."
+    if not ten:
+        return False, "Chưa nhập họ tên."
+    if pin and not PIN_HOP_LE.match(pin):
+        return False, "Mã PIN phải gồm 4–6 chữ số."
+    with _khoa_ghi:
+        ds = doc_nhan_vien(path)
+        cu = ds.get(ma)
+        if cu is None and not pin:
+            return False, "Nhân viên mới cần có mã PIN."
+        ds[ma] = {"ten": ten, "pin": bam_pin(pin) if pin else cu["pin"]}
+        _ghi_json(path, ds)
+    _sai_pin.pop(ma, None)
+    return True, f"Đã {'cập nhật' if cu else 'thêm'} nhân viên {ma} – {ten}."
+
+
+def xoa_nhan_vien(ma: str, path: Path = config.NHAN_VIEN_PATH) -> tuple[bool, str]:
+    """Xóa khỏi danh sách (không chấm công được nữa); các lượt chấm cũ vẫn giữ trong log."""
+    ma = chuan_hoa_ma(ma)
+    with _khoa_ghi:
+        ds = doc_nhan_vien(path)
+        if ma not in ds:
+            return False, f"Không có nhân viên {ma}."
+        ten = ds.pop(ma)["ten"]
+        _ghi_json(path, ds)
+    return True, f"Đã xóa nhân viên {ma} – {ten}. Lịch sử chấm công cũ vẫn được giữ."
+
+
+def xac_thuc(ma: str, pin: str, path: Path = config.NHAN_VIEN_PATH,
+             bay_gio=time.monotonic) -> tuple[dict | None, str]:
+    """(nhân viên, "") nếu đúng mã + PIN; (None, lý do) nếu sai hoặc đang bị khóa."""
+    ma = chuan_hoa_ma(ma)
+    if not ma or not pin:
+        return None, "Nhập mã nhân viên và mã PIN."
+    t = bay_gio()
+    gan_day = [x for x in _sai_pin.get(ma, []) if t - x < KHOA_GIAY]
+    if len(gan_day) >= SAI_TOI_DA:
+        con = int(KHOA_GIAY - (t - gan_day[0])) // 60 + 1
+        return None, f"Mã {ma} đang tạm khóa do nhập sai PIN nhiều lần. Thử lại sau khoảng {con} phút."
+    nv = doc_nhan_vien(path).get(ma)
+    if nv is None or not kiem_pin(pin, nv["pin"]):
+        _sai_pin[ma] = gan_day + [t]
+        # Cùng một thông báo cho "sai mã" và "sai PIN" để không lộ mã nào tồn tại
+        return None, "Sai mã nhân viên hoặc mã PIN."
+    _sai_pin.pop(ma, None)
+    return {"ma": ma, "ten": nv["ten"]}, ""
+
+
+# ---- Lượt chấm công ----
+
+def doc_luot(log_path: Path = config.CHAM_CONG_LOG) -> list[dict]:
+    log_path = Path(log_path)
+    if not log_path.exists():
+        return []
+    with open(log_path, encoding="utf-8", newline="") as f:
+        return [{**r, "luc": datetime.fromisoformat(r["thoi_gian"])} for r in csv.DictReader(f)]
+
+
+def _ghi_luot(log_path: Path, nv: dict, loai: str, luc: datetime) -> None:
+    log_path = Path(log_path)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    moi = not log_path.exists() or log_path.stat().st_size == 0
+    with open(log_path, "a", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        if moi:
+            w.writerow(COT_LOG)
+        w.writerow([nv["ma"], nv["ten"], loai, luc.isoformat(timespec="seconds")])
+
+
+def _phut(t) -> int:
+    return t.hour * 60 + t.minute
+
+
+def _gio_phut(phut: float) -> str:
+    phut = int(round(phut))
+    return f"{phut // 60} giờ {phut % 60:02d} phút"
+
+
+def _so_phut_lam(vao: datetime, ra: datetime) -> float:
+    """Số phút từ vào đến ra, trừ phần trùng với giờ nghỉ trưa."""
+    tong = (ra - vao).total_seconds() / 60
+    bd = vao.replace(hour=config.NGHI_TRUA[0].hour, minute=config.NGHI_TRUA[0].minute, second=0, microsecond=0)
+    kt = vao.replace(hour=config.NGHI_TRUA[1].hour, minute=config.NGHI_TRUA[1].minute, second=0, microsecond=0)
+    trung = (min(ra, kt) - max(vao, bd)).total_seconds() / 60
+    return max(0.0, tong - max(0.0, trung))
+
+
+def cham(ma: str, pin: str, loai: str, nv_path: Path = config.NHAN_VIEN_PATH,
+         log_path: Path = config.CHAM_CONG_LOG, luc: datetime | None = None) -> tuple[bool, str]:
+    """Ghi một lượt vào ca (loai="vao") hoặc tan ca (loai="ra"). Trả về (thành công, thông báo)."""
+    if loai not in ("vao", "ra"):
+        raise ValueError(f"loai phải là 'vao' hoặc 'ra', nhận '{loai}'")
+    nv, loi = xac_thuc(ma, pin, nv_path)
+    if nv is None:
+        return False, loi
+    luc = luc or datetime.now(config.GIO_VN)
+    ngay = f"{config.THU[luc.weekday()]} {luc:%d/%m/%Y}"
+    with _khoa_ghi:
+        hom_nay = [r for r in doc_luot(log_path) if r["ma"] == nv["ma"] and r["luc"].date() == luc.date()]
+        vao = [r["luc"] for r in hom_nay if r["loai"] == "vao"]
+        ra = [r["luc"] for r in hom_nay if r["loai"] == "ra"]
+        if loai == "vao":
+            if vao:
+                return False, f"{nv['ten']} đã vào ca hôm nay lúc **{min(vao):%H:%M}**."
+            _ghi_luot(log_path, nv, "vao", luc)
+            tb = f"Chào **{nv['ten']}**! Đã ghi giờ vào ca **{luc:%H:%M}** ({ngay})."
+            muon = _phut(luc) - _phut(config.GIO_VAO_CA)
+            return True, tb + (f" Bạn đi muộn {muon} phút." if muon > 0 else " Chúc bạn một ngày làm việc hiệu quả!")
+        if not vao:
+            return False, f"{nv['ten']} chưa vào ca hôm nay, bấm **Vào ca** trước."
+        _ghi_luot(log_path, nv, "ra", luc)
+    tb = f"Tạm biệt **{nv['ten']}**! Đã ghi giờ tan ca **{luc:%H:%M}** ({ngay})."
+    if ra:
+        tb += f" (Cập nhật, lần trước {max(ra):%H:%M}.)"
+    tb += f" Hôm nay bạn làm {_gio_phut(_so_phut_lam(min(vao), luc))}."
+    som = _phut(config.GIO_TAN_CA) - _phut(luc)
+    return True, tb + (f" Về sớm {som} phút." if som > 0 else "")
+
+
+# ---- Bảng công ----
+
+def thang_nay() -> str:
+    return f"{datetime.now(config.GIO_VN):%Y-%m}"
+
+
+def bang_cong(luot: list[dict], thang: str | None = None, ma: str | None = None) -> list[list]:
+    """Mỗi dòng một (ngày, nhân viên), theo cột COT_BANG, sắp theo ngày rồi mã. `thang` dạng YYYY-MM."""
+    ma = chuan_hoa_ma(ma) if ma else None
+    nhom: dict[tuple[date, str], dict] = defaultdict(lambda: {"vao": [], "ra": [], "ten": ""})
+    for r in luot:
+        if thang and f"{r['luc']:%Y-%m}" != thang:
+            continue
+        if ma and r["ma"] != ma:
+            continue
+        g = nhom[(r["luc"].date(), r["ma"])]
+        g[r["loai"]].append(r["luc"])
+        g["ten"] = r["ten"]
+    dong = []
+    for (ngay, m), g in sorted(nhom.items()):
+        vao = min(g["vao"]) if g["vao"] else None
+        ra = max((x for x in g["ra"] if vao is None or x >= vao), default=None)
+        muon = max(0, _phut(vao) - _phut(config.GIO_VAO_CA)) if vao else ""
+        som = max(0, _phut(config.GIO_TAN_CA) - _phut(ra)) if ra else ""
+        so_gio = round(_so_phut_lam(vao, ra) / 60, 2) if vao and ra else ""
+        ghi_chu = "Chưa tan ca" if vao and not ra else ("Thiếu giờ vào" if not vao else "")
+        if ngay.weekday() >= 5:
+            ghi_chu = (ghi_chu + "; " if ghi_chu else "") + "Cuối tuần"
+        dong.append([f"{ngay:%d/%m/%Y}", m, g["ten"], f"{vao:%H:%M}" if vao else "",
+                     f"{ra:%H:%M}" if ra else "", so_gio, muon, som, ghi_chu])
+    return dong
+
+
+def tong_hop(bang: list[list]) -> list[list]:
+    """Gộp bảng công theo nhân viên, theo cột COT_TONG_HOP."""
+    tong: dict[str, dict] = {}
+    for _, m, ten, vao, ra, so_gio, muon, som, _ in bang:
+        t = tong.setdefault(m, {"ten": ten, "ngay": 0, "gio": 0.0, "muon": 0, "som": 0, "chua_ra": 0})
+        if vao:
+            t["ngay"] += 1
+        if so_gio != "":
+            t["gio"] += so_gio
+        t["muon"] += bool(muon)
+        t["som"] += bool(som)
+        t["chua_ra"] += bool(vao and not ra)
+    return [[m, t["ten"], t["ngay"], round(t["gio"], 2), t["muon"], t["som"], t["chua_ra"]]
+            for m, t in sorted(tong.items())]
+
+
+def lich_su(ma: str, pin: str, thang: str | None = None, nv_path: Path = config.NHAN_VIEN_PATH,
+            log_path: Path = config.CHAM_CONG_LOG) -> tuple[bool, str, list[list]]:
+    """Bảng công của chính nhân viên trong tháng (mặc định tháng này), cần đúng mã + PIN."""
+    nv, loi = xac_thuc(ma, pin, nv_path)
+    if nv is None:
+        return False, loi, []
+    thang = thang or thang_nay()
+    bang = bang_cong(doc_luot(log_path), thang, nv["ma"])
+    if not bang:
+        return True, f"{nv['ten']} chưa có lượt chấm công nào trong tháng {thang}.", []
+    t = tong_hop(bang)[0]
+    return True, (f"**{nv['ten']}** – tháng {thang}: {t[2]} ngày công, {t[3]} giờ làm, "
+                  f"đi muộn {t[4]} lần, về sớm {t[5]} lần."), bang
+
+
+def xuat_excel(bang: list[list], tong: list[list], path: Path) -> Path:
+    """Ghi file Excel 2 sheet: "Tổng hợp" (theo nhân viên) và "Chi tiết" (theo ngày)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook()
+    for ws, cot, dong in ((wb.active, COT_TONG_HOP, tong), (wb.create_sheet(), COT_BANG, bang)):
+        ws.title = "Tổng hợp" if cot is COT_TONG_HOP else "Chi tiết"
+        ws.append(cot)
+        for o in ws[1]:
+            o.font = Font(bold=True, color="FFFFFF")
+            o.fill = PatternFill("solid", fgColor="1FB5D3")
+        for d in dong:
+            ws.append(d)
+        for i, ten_cot in enumerate(cot, start=1):
+            rong = max([len(str(ten_cot))] + [len(str(d[i - 1])) for d in dong])
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = min(rong + 3, 40)
+        ws.freeze_panes = "A2"
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+    return path

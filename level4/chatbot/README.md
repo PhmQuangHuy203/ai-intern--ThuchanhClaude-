@@ -16,7 +16,8 @@ Lần chạy đầu sẽ tự build image (torch bản CPU, gradio), mất vài 
 Thử các câu sau:
 - `giờ làm việc thế nào?`, rồi hỏi tiếp `còn thứ Bảy thì sao?` (bot nhớ ngữ cảnh)
 - `pass wifi cty la gi` (gõ không dấu, viết tắt)
-- `thời tiết hôm nay?` (ngoài phạm vi: bot hỏi lại, câu được ghi vào `logs/unknown.csv`)
+- `mấy giờ rồi?`, `bạn khỏe không?` (chủ đề hỏi thăm)
+- `giá vàng hôm nay?` (ngoài phạm vi: bot hỏi lại, câu được ghi vào `logs/unknown.csv`)
 
 ### Dạy bot qua giao diện
 
@@ -25,6 +26,12 @@ Thử các câu sau:
 3. Bấm **Train lại và nạp model mới** (khoảng 1 phút) để bot nhận ra cả những cách hỏi tương tự. Bot dùng model mới ngay, không cần khởi động lại app.
 
 Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các câu gần giống. Câu trả lời chung của chủ đề (`responses`, `followups`) không đổi. Muốn đổi những câu này, hoặc tạo chủ đề mới, thì vẫn sửa `data/intents.json` bằng tay.
+
+### Chấm công
+
+1. Ở tab **Quản trị** → mục **Nhân viên chấm công**, thêm nhân viên: mã (ví dụ `NV001`), họ tên, mã PIN 4–6 số. Danh sách lưu ở `data/nhan_vien.json` (không commit lên git, PIN được băm). Sửa tên hoặc đổi PIN: nhập lại mã; để trống PIN nếu giữ PIN cũ.
+2. Nhân viên mở tab **Chấm công**, nhập mã + PIN rồi bấm **Vào ca** khi đến, **Tan ca** khi về. Bot báo giờ đã ghi, đi muộn / về sớm bao nhiêu phút (giờ chuẩn 8:30–17:30, nghỉ trưa 12:00–13:00) và số giờ làm trong ngày. Bấm **Xem bảng công tháng này** để xem lại lịch sử của mình. Sai PIN 5 lần thì mã đó bị khóa 5 phút.
+3. Quản trị xem bảng công ở mục **Bảng chấm công** (theo tháng, lọc theo mã nếu cần) và bấm **Xuất Excel** để tải file `.xlsx` gồm sheet *Tổng hợp* (ngày công, tổng giờ, số lần đi muộn / về sớm của từng người) và *Chi tiết* (từng ngày). Dữ liệu chấm công gốc nằm ở `logs/cham_cong.csv`.
 
 ## Kết quả
 
@@ -66,4 +73,5 @@ docker compose build                               # sau khi sửa code: service
 | `train.py` | Entrypoint: train mọi ứng viên, chọn model, sinh `MODEL_REPORT.md` |
 | `bot.py`, `app.py` | Logic chatbot và giao diện Gradio (tab Chat, tab Quản trị) |
 | `teach.py` | Dạy bot: hàng chờ câu mới, duyệt vào `intents.json`, train lại |
+| `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

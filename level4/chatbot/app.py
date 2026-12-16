@@ -5,17 +5,21 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 
 - Tab "Chat": hỏi đáp; mục "Dạy bot" để người dùng gửi câu kèm chủ đề đúng (và câu trả lời nếu muốn)
   vào hàng chờ duyệt.
+- Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
-  ngay), train lại và nạp model mới.
+  ngay), train lại và nạp model mới; quản lý nhân viên chấm công, xem bảng công và xuất Excel.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
 from __future__ import annotations
 
 import hmac
+import tempfile
+from pathlib import Path
 
 import gradio as gr
 
+import cham_cong as cc
 import config
 import teach
 from bot import CLARIFY, IntentBot
@@ -164,6 +168,72 @@ def train_lai(da_dang_nhap: bool):
     return log, thong_tin_model(), gr.update(choices=lua_chon_chu_de())
 
 
+# ---- Tab Chấm công ----
+# Sau mỗi lần bấm, ô PIN được xóa để người sau dùng chung máy không thấy / dùng lại PIN.
+
+def cham_vao(ma: str, pin: str):
+    _, tb = cc.cham(ma, pin, "vao")
+    return tb, "", gr.update(visible=False)
+
+
+def cham_ra(ma: str, pin: str):
+    _, tb = cc.cham(ma, pin, "ra")
+    return tb, "", gr.update(visible=False)
+
+
+def xem_lich_su(ma: str, pin: str):
+    ok, tb, bang = cc.lich_su(ma, pin)
+    return tb, "", gr.update(value=bang, visible=bool(bang))
+
+
+# ---- Quản trị: nhân viên và bảng công ----
+
+def ds_nhan_vien(da_dang_nhap: bool):
+    return cc.bang_nhan_vien() if da_dang_nhap else []
+
+
+def luu_nv(da_dang_nhap: bool, ma: str, ten: str, pin: str):
+    if not da_dang_nhap:
+        return [], "Chưa đăng nhập.", gr.update()
+    ok, tb = cc.luu_nhan_vien(ma, ten, pin)
+    return cc.bang_nhan_vien(), tb, ("" if ok else gr.update())
+
+
+def xoa_nv(da_dang_nhap: bool, ma: str):
+    if not da_dang_nhap:
+        return [], "Chưa đăng nhập."
+    _, tb = cc.xoa_nhan_vien(ma)
+    return cc.bang_nhan_vien(), tb
+
+
+def _tinh_bang(thang: str, ma: str):
+    thang = (thang or "").strip() or cc.thang_nay()
+    if not cc.THANG_HOP_LE.match(thang):
+        return None, None, "Tháng phải có dạng YYYY-MM, ví dụ 2026-12."
+    bang = cc.bang_cong(cc.doc_luot(), thang, (ma or "").strip() or None)
+    return bang, cc.tong_hop(bang), f"Tháng {thang}: {len(bang)} dòng chấm công."
+
+
+def xem_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
+    if not da_dang_nhap:
+        return [], [], "Chưa đăng nhập.", gr.update(visible=False)
+    bang, tong, tb = _tinh_bang(thang, ma)
+    if bang is None:
+        return [], [], tb, gr.update(visible=False)
+    return tong, bang, tb, gr.update(visible=False)
+
+
+def xuat_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
+    if not da_dang_nhap:
+        return [], [], "Chưa đăng nhập.", gr.update(visible=False)
+    bang, tong, tb = _tinh_bang(thang, ma)
+    if bang is None:
+        return [], [], tb, gr.update(visible=False)
+    ten_file = f"cham_cong_{(thang or '').strip() or cc.thang_nay()}.xlsx"
+    duong_dan = cc.xuat_excel(bang, tong, Path(tempfile.mkdtemp()) / ten_file)
+    return tong, bang, tb + " Bấm vào file bên dưới để tải.", gr.update(value=str(duong_dan), visible=True)
+
+
 # ---- Giao diện ----
 # Màu chủ đạo xanh ngọc; khung chat dạng thẻ bo tròn ở giữa màn hình, giống một cửa sổ chat hỗ trợ.
 MAU = "#1fb5d3"
@@ -209,6 +279,13 @@ body, .gradio-container {{ background: #eef3f6 !important; }}
 #nut-xoa {{ max-width: 150px; font-size: 12px !important; background: transparent !important;
            color: #6b7c8a !important; border: 1px solid #dbe4ea !important; border-radius: 999px !important; }}
 
+/* Chấm công: thẻ cùng bề rộng với khung chat */
+#the-cham-cong {{ max-width: 520px; margin: 12px auto 0; background: #fff; border-radius: 26px; overflow: hidden;
+                 box-shadow: 0 14px 40px rgba(20, 60, 80, .14); padding: 0 0 16px !important; border: none !important; }}
+#the-cham-cong > div:not(#dau-chat) {{ padding-left: 18px; padding-right: 18px; }}
+#nut-vao {{ background: #22b573 !important; color: #fff !important; }}
+#nut-ra {{ background: #f06b5b !important; color: #fff !important; }}
+
 /* Dạy bot: thẻ riêng, cùng bề rộng với khung chat */
 #day-bot {{ max-width: 520px; margin: 14px auto 0; border-radius: 18px !important; background: #fff !important; }}
 """
@@ -228,6 +305,15 @@ DAU_CHAT = """
   <div>
     <div class="ten">TRỢ LÝ NỘI BỘ</div>
     <div class="trang-thai"><span class="cham"></span>Online · trả lời ngay</div>
+  </div>
+</div>
+""".format(bot=ASSETS / "bot.svg")
+DAU_CHAM_CONG = """
+<div id="dau-chat">
+  <img src="/gradio_api/file={bot}" alt="bot">
+  <div>
+    <div class="ten">CHẤM CÔNG</div>
+    <div class="trang-thai">Giờ chuẩn 8:30 – 17:30 · nghỉ trưa 12:00 – 13:00</div>
   </div>
 </div>
 """.format(bot=ASSETS / "bot.svg")
@@ -269,6 +355,19 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             nut_day = gr.Button("Gửi để duyệt", variant="primary")
             day_kq = gr.Markdown()
 
+    with gr.Tab("🕘 Chấm công"):
+        with gr.Column(elem_id="the-cham-cong"):
+            gr.HTML(DAU_CHAM_CONG)
+            with gr.Row():
+                cc_ma = gr.Textbox(label="Mã nhân viên", placeholder="VD: NV001")
+                cc_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số")
+            with gr.Row():
+                nut_vao = gr.Button("🟢 Vào ca", elem_id="nut-vao")
+                nut_ra = gr.Button("🔴 Tan ca", elem_id="nut-ra")
+            nut_ls = gr.Button("📅 Xem bảng công tháng này", variant="secondary")
+            cc_kq = gr.Markdown()
+            cc_bang = gr.Dataframe(headers=cc.COT_BANG, interactive=False, visible=False, wrap=True)
+
     with gr.Tab("⚙️ Quản trị"):
         with gr.Row():
             o_mat_khau = gr.Textbox(label="Mật khẩu quản trị", type="password", scale=4)
@@ -285,6 +384,32 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
             log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
 
+            with gr.Accordion("👥 Nhân viên chấm công", open=False):
+                gr.Markdown("Thêm mới cần đủ mã, họ tên, PIN. Sửa nhân viên cũ: nhập mã + tên mới; "
+                            "để trống PIN nếu giữ PIN cũ. PIN được băm trước khi lưu.")
+                bang_nv = gr.Dataframe(headers=cc.COT_NHAN_VIEN, interactive=False, label="Danh sách nhân viên")
+                with gr.Row():
+                    nv_ma = gr.Textbox(label="Mã NV", placeholder="NV001")
+                    nv_ten = gr.Textbox(label="Họ tên")
+                    nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password")
+                with gr.Row():
+                    nut_luu_nv = gr.Button("Lưu nhân viên", variant="primary")
+                    nut_xoa_nv = gr.Button("Xóa nhân viên (theo mã)", variant="stop")
+                nv_kq = gr.Markdown()
+
+            with gr.Accordion("📊 Bảng chấm công", open=False):
+                with gr.Row():
+                    bc_thang = gr.Textbox(label="Tháng (YYYY-MM)", value=cc.thang_nay)
+                    bc_ma = gr.Textbox(label="Mã NV (để trống: tất cả)")
+                with gr.Row():
+                    nut_xem_bc = gr.Button("Xem bảng công")
+                    nut_xuat_bc = gr.Button("Xuất Excel", variant="primary")
+                bc_kq = gr.Markdown()
+                bc_tong = gr.Dataframe(headers=cc.COT_TONG_HOP, interactive=False, label="Tổng hợp theo nhân viên")
+                bc_chi_tiet = gr.Dataframe(headers=cc.COT_BANG, interactive=False, label="Chi tiết theo ngày",
+                                           wrap=True)
+                bc_file = gr.File(label="File Excel", visible=False)
+
     # Chat
     vao = [o_nhap, chat, ctx]
     ra = [o_nhap, chat, ctx, day_cau, mo_day]
@@ -294,10 +419,21 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     chat.clear(xoa, None, [chat, ctx])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
     nut_day.click(gui_day_bot, [day_cau, day_tag, day_tra_loi], [day_kq, day_tra_loi])
 
+    # Chấm công
+    nut_vao.click(cham_vao, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
+    nut_ra.click(cham_ra, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
+    nut_ls.click(xem_lich_su, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
+
     # Quản trị
     ds_cho = [bang_cho, chon_cau, qt_kq]
-    nut_dang_nhap.click(dang_nhap, o_mat_khau, [da_dang_nhap, qt_kq, khu_qt, bang_cho, chon_cau])
-    o_mat_khau.submit(dang_nhap, o_mat_khau, [da_dang_nhap, qt_kq, khu_qt, bang_cho, chon_cau])
+    dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt, bang_cho, chon_cau]
+    nut_dang_nhap.click(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv)
+    o_mat_khau.submit(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv)
+    nut_luu_nv.click(luu_nv, [da_dang_nhap, nv_ma, nv_ten, nv_pin], [bang_nv, nv_kq, nv_pin])
+    nut_xoa_nv.click(xoa_nv, [da_dang_nhap, nv_ma], [bang_nv, nv_kq])
+    bc_ra = [bc_tong, bc_chi_tiet, bc_kq, bc_file]
+    nut_xem_bc.click(xem_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
+    nut_xuat_bc.click(xuat_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_lam_moi.click(lam_moi, da_dang_nhap, ds_cho)
     nut_duyet.click(duyet_cau, [da_dang_nhap, chon_cau], ds_cho)
     nut_bo.click(xoa_cau, [da_dang_nhap, chon_cau], ds_cho)

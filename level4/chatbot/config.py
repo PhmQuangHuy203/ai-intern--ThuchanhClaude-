@@ -5,6 +5,7 @@ Các giá trị có thể ghi đè bằng biến môi trường (ví dụ trong 
 from __future__ import annotations
 
 import os
+from datetime import time, timedelta, timezone
 from pathlib import Path
 
 # Thư mục gốc của dự án (nơi chứa file này)
@@ -22,6 +23,19 @@ UNKNOWN_LOG = LOGS_DIR / "unknown.csv"
 PENDING_PATH = LOGS_DIR / "pending.json"
 # Mật khẩu tab Quản trị trong app.py; để trống thì tab bị khóa
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+
+# ---- Chấm công (cham_cong.py) ----
+# Danh sách nhân viên {mã: {"ten", "pin" (đã băm)}}; git-ignore vì là dữ liệu nhân sự
+NHAN_VIEN_PATH = DATA_DIR / "nhan_vien.json"
+# Các lượt vào ca / tan ca, chỉ ghi thêm
+CHAM_CONG_LOG = LOGS_DIR / "cham_cong.csv"
+# Giờ chuẩn (khớp intent gio_lam_viec): dùng để tính đi muộn, về sớm, trừ giờ nghỉ trưa
+GIO_VAO_CA = time(8, 30)
+GIO_TAN_CA = time(17, 30)
+NGHI_TRUA = (time(12, 0), time(13, 0))
+# Giờ Việt Nam (UTC+7, không đổi giờ mùa hè). Container chạy giờ UTC nên phải đổi khi hiển thị giờ.
+GIO_VN = timezone(timedelta(hours=7), "ICT")
+THU = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 
 # Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
 SEED = int(os.getenv("SEED", "42"))

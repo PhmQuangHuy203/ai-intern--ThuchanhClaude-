@@ -8,3 +8,6 @@ models/*
 reports/*
 logs/*
 !**/.gitkeep
+# Danh sách nhân viên chấm công (mã, tên, PIN đã băm): dữ liệu nhân sự, không commit
+data/nhan_vien.json
+data/*.tmp

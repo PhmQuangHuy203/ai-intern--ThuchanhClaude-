@@ -1,0 +1,164 @@
+"""Test cham_cong.py: nhân viên, PIN, vào ca / tan ca, khóa khi sai PIN, bảng công, xuất Excel."""
+import json
+from datetime import datetime
+
+import pytest
+
+import cham_cong as cc
+from config import GIO_VN
+
+
+def _luc(ngay: int, gio: int, phut: int = 0) -> datetime:
+    return datetime(2026, 12, ngay, gio, phut, tzinfo=GIO_VN)  # 14/12/2026 là thứ Hai
+
+
+@pytest.fixture
+def duong_dan(tmp_path):
+    cc._sai_pin.clear()
+    nv, log = tmp_path / "nhan_vien.json", tmp_path / "cham_cong.csv"
+    assert cc.luu_nhan_vien("nv001", "Nguyễn Văn A", "1234", nv)[0]
+    yield nv, log
+    cc._sai_pin.clear()
+
+
+def _cham(duong_dan, loai, luc, ma="NV001", pin="1234"):
+    nv, log = duong_dan
+    return cc.cham(ma, pin, loai, nv, log, luc=luc)
+
+
+# ---- nhân viên và PIN ----
+def test_pin_duoc_bam_khong_luu_pin_goc(duong_dan):
+    noi_dung = duong_dan[0].read_text(encoding="utf-8")
+    assert "1234" not in noi_dung
+    assert json.loads(noi_dung)["NV001"]["pin"].startswith("pbkdf2$")
+
+
+def test_ma_nhan_vien_khong_phan_biet_hoa_thuong(duong_dan):
+    assert cc.xac_thuc("Nv001", "1234", duong_dan[0])[0] == {"ma": "NV001", "ten": "Nguyễn Văn A"}
+
+
+@pytest.mark.parametrize("ma, ten, pin", [
+    ("NV 01", "A", "1234"),     # mã có dấu cách
+    ("NV002", "", "1234"),      # thiếu tên
+    ("NV002", "B", "12a4"),     # PIN có chữ
+    ("NV002", "B", "123"),      # PIN quá ngắn
+    ("NV002", "B", ""),         # nhân viên mới thiếu PIN
+])
+def test_luu_nhan_vien_tu_choi_du_lieu_sai(duong_dan, ma, ten, pin):
+    assert not cc.luu_nhan_vien(ma, ten, pin, duong_dan[0])[0]
+
+
+def test_sua_ten_de_trong_pin_thi_giu_pin_cu(duong_dan):
+    assert cc.luu_nhan_vien("NV001", "Nguyễn Văn B", "", duong_dan[0])[0]
+    assert cc.xac_thuc("NV001", "1234", duong_dan[0])[0]["ten"] == "Nguyễn Văn B"
+
+
+def test_xoa_nhan_vien_thi_khong_cham_duoc_nua(duong_dan):
+    assert cc.xoa_nhan_vien("NV001", duong_dan[0])[0]
+    assert cc.bang_nhan_vien(duong_dan[0]) == []
+    assert not _cham(duong_dan, "vao", _luc(14, 8))[0]
+
+
+def test_sai_pin_nhieu_lan_thi_bi_khoa_roi_mo_lai(duong_dan):
+    nv = duong_dan[0]
+    t = [1000.0]
+    for _ in range(cc.SAI_TOI_DA):
+        assert cc.xac_thuc("NV001", "0000", nv, bay_gio=lambda: t[0])[0] is None
+    nv_dung, loi = cc.xac_thuc("NV001", "1234", nv, bay_gio=lambda: t[0])
+    assert nv_dung is None and "tạm khóa" in loi  # đúng PIN cũng bị chặn khi đang khóa
+    t[0] += cc.KHOA_GIAY + 1
+    assert cc.xac_thuc("NV001", "1234", nv, bay_gio=lambda: t[0])[0] is not None
+
+
+def test_sai_ma_va_sai_pin_cung_mot_thong_bao(duong_dan):
+    assert cc.xac_thuc("KHONGCO", "1234", duong_dan[0])[1] == cc.xac_thuc("NV001", "9999", duong_dan[0])[1]
+
+
+# ---- vào ca / tan ca ----
+def test_vao_ca_dung_gio_khong_bao_muon(duong_dan):
+    ok, tb = _cham(duong_dan, "vao", _luc(14, 8, 20))
+    assert ok and "08:20" in tb and "muộn" not in tb
+
+
+def test_vao_ca_muon_bao_so_phut(duong_dan):
+    ok, tb = _cham(duong_dan, "vao", _luc(14, 8, 45))
+    assert ok and "đi muộn 15 phút" in tb
+
+
+def test_vao_ca_hai_lan_trong_ngay_bi_tu_choi(duong_dan):
+    assert _cham(duong_dan, "vao", _luc(14, 8))[0]
+    ok, tb = _cham(duong_dan, "vao", _luc(14, 9))
+    assert not ok and "08:00" in tb
+    assert _cham(duong_dan, "vao", _luc(15, 8))[0]  # sang ngày mới thì vào được
+
+
+def test_tan_ca_khi_chua_vao_ca_bi_tu_choi(duong_dan):
+    ok, tb = _cham(duong_dan, "ra", _luc(14, 17, 30))
+    assert not ok and "chưa vào ca" in tb
+
+
+def test_tan_ca_tinh_gio_lam_tru_nghi_trua(duong_dan):
+    _cham(duong_dan, "vao", _luc(14, 8, 30))
+    ok, tb = _cham(duong_dan, "ra", _luc(14, 17, 30))
+    assert ok and "8 giờ 00 phút" in tb and "sớm" not in tb
+
+
+def test_tan_ca_som_va_cap_nhat_lan_hai(duong_dan):
+    _cham(duong_dan, "vao", _luc(14, 8, 30))
+    ok, tb = _cham(duong_dan, "ra", _luc(14, 17))
+    assert ok and "Về sớm 30 phút" in tb
+    ok, tb = _cham(duong_dan, "ra", _luc(14, 18))
+    assert ok and "lần trước 17:00" in tb
+
+
+def test_sai_pin_khong_ghi_luot_cham(duong_dan):
+    assert not _cham(duong_dan, "vao", _luc(14, 8), pin="9999")[0]
+    assert cc.doc_luot(duong_dan[1]) == []
+
+
+# ---- bảng công ----
+def test_bang_cong_va_tong_hop(duong_dan):
+    nv, log = duong_dan
+    cc.luu_nhan_vien("NV002", "Trần Thị B", "5678", nv)
+    _cham(duong_dan, "vao", _luc(14, 8, 40))           # muộn 10 phút
+    _cham(duong_dan, "ra", _luc(14, 17, 30))
+    _cham(duong_dan, "vao", _luc(15, 8, 0))
+    _cham(duong_dan, "ra", _luc(15, 11, 0))            # về sớm, không trùng nghỉ trưa
+    _cham(duong_dan, "vao", _luc(16, 8, 0), "NV002", "5678")  # chưa tan ca
+    _cham(duong_dan, "vao", _luc(19, 9, 0))            # thứ Bảy
+    _cham(duong_dan, "ra", _luc(19, 12, 30))           # trùng 30 phút nghỉ trưa
+
+    bang = cc.bang_cong(cc.doc_luot(log), "2026-12")
+    assert [d[:2] for d in bang] == [["14/12/2026", "NV001"], ["15/12/2026", "NV001"],
+                                     ["16/12/2026", "NV002"], ["19/12/2026", "NV001"]]
+    assert bang[0][3:8] == ["08:40", "17:30", 7.83, 10, 0]
+    assert bang[1][5:8] == [3.0, 0, 390]
+    assert bang[2][4:] == ["", "", 0, "", "Chưa tan ca"]
+    assert bang[3][5] == 3.0 and "Cuối tuần" in bang[3][8]
+
+    tong = cc.tong_hop(bang)
+    assert tong == [["NV001", "Nguyễn Văn A", 3, 13.83, 2, 2, 0],
+                    ["NV002", "Trần Thị B", 1, 0, 0, 0, 1]]
+    assert cc.bang_cong(cc.doc_luot(log), "2026-11") == []
+    assert [d[1] for d in cc.bang_cong(cc.doc_luot(log), "2026-12", "nv002")] == ["NV002"]
+
+
+def test_lich_su_can_dung_pin(duong_dan):
+    nv, log = duong_dan
+    _cham(duong_dan, "vao", _luc(14, 8, 30))
+    assert cc.lich_su("NV001", "0000", "2026-12", nv, log)[0] is False
+    ok, tb, bang = cc.lich_su("NV001", "1234", "2026-12", nv, log)
+    assert ok and len(bang) == 1 and "1 ngày công" in tb
+
+
+def test_xuat_excel_hai_sheet(duong_dan, tmp_path):
+    from openpyxl import load_workbook
+
+    _cham(duong_dan, "vao", _luc(14, 8, 30))
+    _cham(duong_dan, "ra", _luc(14, 17, 30))
+    bang = cc.bang_cong(cc.doc_luot(duong_dan[1]), "2026-12")
+    duong = cc.xuat_excel(bang, cc.tong_hop(bang), tmp_path / "out" / "cc.xlsx")
+    wb = load_workbook(duong)
+    assert wb.sheetnames == ["Tổng hợp", "Chi tiết"]
+    assert [o.value for o in wb["Chi tiết"][1]] == cc.COT_BANG
+    assert wb["Chi tiết"]["B2"].value == "NV001" and wb["Tổng hợp"]["D2"].value == 8.0
