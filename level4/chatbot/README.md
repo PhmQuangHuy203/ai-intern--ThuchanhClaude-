@@ -1,6 +1,6 @@
 # Chatbot nội bộ – phân loại intent tiếng Việt
 
-Chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, làm thêm giờ, liên hệ HR) bằng model **tự train**, không gọi API LLM. Bot hỏi lại khi không chắc, nhớ ngữ cảnh câu trước ("còn thứ Bảy thì sao?") và ghi các câu chưa hiểu vào `logs/unknown.csv`.
+Chatbot trả lời câu hỏi nội bộ công ty (nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, làm thêm giờ, liên hệ HR, gửi xe, tuyển dụng) bằng model **tự train**, không gọi API LLM. Bot hỏi lại khi không chắc, nhớ ngữ cảnh câu trước ("còn thứ Bảy thì sao?") và ghi các câu chưa hiểu vào `logs/unknown.csv`.
 
 ## Chạy trên máy chỉ có Docker
 
@@ -30,9 +30,13 @@ Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các
 
 | | |
 |---|---|
-| Model được chọn | MLP PyTorch (H=128, dropout 0.5) trên TF-IDF n-gram ký tự đã bỏ dấu |
-| Accuracy trên tập test | **97.7%** (44 câu, mục tiêu ≥ 85%) |
-| Ngưỡng hỏi lại | 0.65 (chọn bằng CV trên train và `data/oos.txt`) |
+| Dữ liệu | 14 chủ đề, 258 câu (sau khi bỏ trùng): 206 train, 52 test, 30 câu ngoài phạm vi |
+| Model được chọn | `mlp_h256_lr5e-3_d0.2`: MLP PyTorch (H=256, lr 0.005, dropout 0.2) trên TF-IDF n-gram ký tự đã bỏ dấu, chọn theo macro-F1 CV cao nhất (0.877) |
+| Accuracy trên tập test | **88.5%**, macro-F1 0.874 (52 câu, mục tiêu ≥ 85%) |
+| Baseline tốt nhất | TF-IDF ký tự bỏ dấu + LogisticRegression: macro-F1 CV 0.857, accuracy test 88.5% |
+| Ngưỡng hỏi lại | 0.60 (chọn bằng CV trên train và `data/oos.txt`): hỏi lại 8% câu test, 87% câu ngoài phạm vi |
+
+Kết quả train ngày 2026-12-16. Accuracy thấp hơn lần đầu (97.7% với 12 chủ đề, 44 câu test) vì đã thêm 2 chủ đề `gui_xe`, `tuyen_dung` và các câu dạy qua giao diện. Tập test chỉ có 52 câu, nên mỗi câu sai làm giảm khoảng 2%.
 
 Chi tiết (so sánh baseline với MLP, bảng cấu hình, confusion matrix, loss curve, bảng ngưỡng) nằm trong [MODEL_REPORT.md](MODEL_REPORT.md). Quá trình làm và bài học nằm trong [REPORT.md](REPORT.md).
 
