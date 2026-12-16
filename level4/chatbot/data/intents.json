@@ -152,7 +152,7 @@
       "qa": [
         {
           "cau": "Mật khẩu mạng công ty mình là gì",
-          "tra_loi": "Mật khẩu mới của công ty mới  được thay đổi kẻ từ ngày 15/12 là 88888888"
+          "tra_loi": "Mật khẩu wifi của công ty đã được thay đổi kể từ ngày 15/12, mật khẩu mới là 88888888."
         }
       ]
     },
@@ -320,7 +320,6 @@
         "Email của phòng nhân sự là gì?",
         "Muốn gặp HR thì liên hệ ai?",
         "Số điện thoại phòng nhân sự?",
-        "Ai phụ trách tuyển dụng?",
         "Cần xin giấy xác nhận công tác thì hỏi ai?",
         "Mình muốn khiếu nại thì gửi cho ai?",
         "Liên hệ bộ phận nhân sự bằng cách nào?",
@@ -332,7 +331,6 @@
         "lien he hr nhu the nao",
         "so dien thoai nhan su",
         "xin giấy xác nhân công tác",
-        "ai lo tuyển dụng vậy",
         "gặp nhân sự thì đi đâu"
       ],
       "responses": [
@@ -343,6 +341,40 @@
         "tuyển dụng": "Tuyển dụng do nhóm Talent Acquisition phụ trách, email tuyendung@congty.vn.",
         "giấy xác nhận": "Giấy xác nhận công tác hoặc thu nhập được cấp trong 2 ngày làm việc sau khi bạn gửi yêu cầu."
       }
+    },
+    {
+      "tag": "tuyen_dung",
+      "patterns": [
+        "Tôi muốn xin việc thì tới đâu và phương thức liên hệ như thế nào?",
+        "Tôi muốn xin việc ở công ty",
+        "Công ty có đang tuyển dụng không?",
+        "Nộp CV ở đâu vậy?",
+        "Muốn ứng tuyển thì làm thế nào?",
+        "Gửi hồ sơ xin việc cho ai?",
+        "Công ty có tuyển thực tập sinh không?",
+        "Ai phụ trách tuyển dụng?",
+        "ai lo tuyển dụng vậy",
+        "Mình muốn giới thiệu bạn vào làm thì liên hệ ai?",
+        "Công ty đang tuyển vị trí nào?",
+        "xin việc liên hệ ai",
+        "xin viec o dau",
+        "nop cv cho ai",
+        "cty có tuyển ng ko",
+        "ứng tuyển vào cty ntn",
+        "muốn vào làm ở công ty thì cần gì",
+        "tuyen dung lien he the nao"
+      ],
+      "responses": [
+        "Xin việc bạn liên hệ phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
+        "Bạn gửi CV qua email hr@congty.vn hoặc nộp trực tiếp ở phòng Nhân sự tầng 4 (số nội bộ 104), trong giờ 9:00–11:30 và 14:00–16:30 các ngày làm việc."
+      ],
+      "followups": {},
+      "qa": [
+        {
+          "cau": "Tôi muốn xin việc thì tới đâu và phương thức liên hệ như thế nào?",
+          "tra_loi": "Xin việc bạn liên hệ phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc."
+        }
+      ]
     },
     {
       "tag": "chao_hoi",

@@ -284,3 +284,26 @@ def test_cap_hoi_dap_khong_ghi_unknown_du_model_khong_chac(tmp_path):
     bot = _bot_qa(tmp_path)
     assert bot.reply("mat khau moi cua cong ty la gi", {}) != CLARIFY
     assert not (tmp_path / "unknown.csv").exists()
+
+
+def test_cau_ngan_hon_van_khop_cap_hoi_dap_dai_theo_tu_khoa(tmp_path):
+    # Câu đã dạy dài, người dùng hỏi ngắn hơn: so theo từ khóa (TF-IDF) chứ không đòi giống cả câu
+    intents = [dict(it) for it in INTENTS]
+    # Nhiều câu mẫu có từ chung chung để IDF của chúng thấp, giống dữ liệu thật
+    intents[0] = {**intents[0], "patterns": [
+        "giờ làm việc thế nào", "mấy giờ được về", "tôi muốn hỏi giờ làm", "tôi muốn về sớm thì sao",
+        "tôi muốn đổi ca như thế nào", "liên hệ quản lý như thế nào", "chấm công thì tới đâu",
+        "tôi muốn biết lịch làm", "đăng ký làm thêm như thế nào", "tôi muốn nghỉ trưa lâu hơn",
+    ],
+                  "qa": [{"cau": "Tôi muốn xin việc thì tới đâu và phương thức liên hệ như thế nào?",
+                          "tra_loi": "Liên hệ phòng Nhân sự."}]}
+    bot = IntentBot(ModelGia({}), intents, 0.6, log_path=None)
+    assert bot.reply("tôi muốn xin việc", {}) == "Liên hệ phòng Nhân sự."
+    # Chỉ trùng từ chung chung ("tôi muốn") thì không được coi là khớp
+    assert bot.reply("tôi muốn hỏi giờ làm", {}) != "Liên hệ phòng Nhân sự."
+
+
+def test_khong_co_cap_hoi_dap_thi_bo_qua_buoc_so_khop(tmp_path):
+    bot = IntentBot(ModelGia({"wifi tên gì": ("wifi", 0.9)}), INTENTS, 0.6, log_path=None)
+    assert bot._hoi_dap("wifi ten gi") is None
+    assert bot.reply("wifi tên gì", {}) == "Wifi là CTY-Staff."

@@ -14,7 +14,6 @@ import json
 import random
 import re
 from datetime import datetime
-from difflib import SequenceMatcher
 from pathlib import Path
 
 import config
@@ -28,9 +27,11 @@ FOLLOWUP_MARKERS = ("con", "thi sao", "the con", "vay thi", "con ve", "neu")
 # Câu ngắn (ít từ) cũng có thể là câu nối tiếp, ví dụ "thứ bảy?"
 SHORT_WORDS = 4
 UNKNOWN_HEADER = ["thoi_gian", "cau", "intent_du_doan", "prob"]
-# Độ giống tối thiểu (0–1, so trên chuỗi đã bỏ dấu) để dùng câu trả lời của một cặp hỏi–đáp đã dạy.
-# Cao để chỉ khớp câu gần như y hệt ("mat khau moi cua cong ty la gi" ~ "mat khau moi cong ty la gi").
-QA_RATIO = 0.85
+# Độ giống cosine tối thiểu (0–1) giữa câu hỏi và một cặp hỏi–đáp đã dạy để dùng câu trả lời đã dạy.
+# So bằng TF-IDF từ + cặp từ trên chuỗi bỏ dấu; IDF tính trên mọi câu mẫu nên từ chung chung
+# ("toi", "muon", "la gi") ít trọng số. Đo trên dữ liệu 2026-12-16: câu cùng ý 0.54–0.83,
+# câu của chủ đề khác và câu ngoài phạm vi (oos.txt) tối đa 0.35 -> chọn 0.45, khoảng giữa hai mức.
+QA_SIM = 0.45
 
 
 def load_classifier(models_dir: Path = config.MODELS_DIR) -> tuple[object, dict]:
@@ -79,10 +80,15 @@ class IntentBot:
             for tag, it in self.intents.items()
         }
         # Cặp hỏi–đáp được dạy qua giao diện (mục "qa" của intent): (tag, câu bỏ dấu, câu trả lời)
-        self._qa = [
-            (tag, normalize_no_accents(q["cau"]), q["tra_loi"])
-            for tag, it in self.intents.items() for q in it.get("qa", [])
-        ]
+        self._qa = [(tag, q["tra_loi"]) for tag, it in self.intents.items() for q in it.get("qa", [])]
+        self._qa_vec, self._qa_mat = None, None
+        if self._qa:
+            from sklearn.feature_extraction.text import TfidfVectorizer
+
+            cau_qa = [normalize_no_accents(q["cau"]) for it in self.intents.values() for q in it.get("qa", [])]
+            tat_ca = [normalize_no_accents(p) for it in self.intents.values() for p in it["patterns"]] + cau_qa
+            self._qa_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit(tat_ca)
+            self._qa_mat = self._qa_vec.transform(cau_qa)
 
     @classmethod
     def from_models(cls, models_dir: Path = config.MODELS_DIR, threshold: float | None = None,
@@ -113,13 +119,13 @@ class IntentBot:
         return None
 
     def _hoi_dap(self, text_khong_dau: str) -> tuple[str, str] | None:
-        """(tag, câu trả lời) của cặp hỏi–đáp giống câu hỏi nhất, nếu đủ giống (>= QA_RATIO)."""
-        tot_nhat, diem_cao = None, QA_RATIO
-        for tag, cau, tra_loi in self._qa:
-            diem = SequenceMatcher(None, text_khong_dau, cau).ratio()
-            if diem >= diem_cao:
-                tot_nhat, diem_cao = (tag, tra_loi), diem
-        return tot_nhat
+        """(tag, câu trả lời) của cặp hỏi–đáp giống câu hỏi nhất, nếu đủ giống (cosine >= QA_SIM)."""
+        if self._qa_vec is None:
+            return None
+        # Vector TF-IDF đã chuẩn hóa L2 -> tích vô hướng chính là cosine
+        diem = (self._qa_mat @ self._qa_vec.transform([text_khong_dau]).T).toarray().ravel()
+        i = int(diem.argmax())
+        return self._qa[i] if diem[i] >= QA_SIM else None
 
     @staticmethod
     def _la_cau_noi_tiep(text_khong_dau: str) -> bool:

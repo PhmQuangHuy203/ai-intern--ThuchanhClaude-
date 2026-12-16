@@ -33,7 +33,7 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 ## Cấu trúc (module để phẳng ở gốc, giống level 2)
 
 - `config.py`: đường dẫn, `SEED`, `TEST_SIZE`, `CV_FOLDS`, ngưỡng (`DEFAULT_THRESHOLD`, `THRESHOLD_OVERRIDE` đọc từ env `THRESHOLD`), yêu cầu tối thiểu của dữ liệu.
-- `data/intents.json`: 12 intent, mỗi intent gồm `tag`, `patterns` (18 câu, có câu không dấu, viết tắt, sai chính tả), `responses` (2–3 câu) và `followups` (trả lời câu nối tiếp theo từ khóa).
+- `data/intents.json`: 14 intent (12 ban đầu + `gui_xe`, `tuyen_dung`), mỗi intent gồm `tag`, `patterns` (18 câu, có câu không dấu, viết tắt, sai chính tả), `responses` (2–3 câu) và `followups` (trả lời câu nối tiếp theo từ khóa).
 - `data/oos.txt`: câu ngoài phạm vi. Chỉ dùng để chọn ngưỡng và đánh giá việc hỏi lại, không dùng để train.
 - `preprocess.py`: `normalize` (NFC, chữ thường, bỏ ký tự đặc biệt), `remove_accents`, `normalize_no_accents`, `tokenize` (pyvi), `preprocess`.
 - `dataset.py`: `load_intents`, `validate_intents`, `to_xy` (bỏ câu trùng trước khi chia), `split_data` (80/20, stratify, seed), `load_oos`.
@@ -44,7 +44,7 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 - `bot.py`: `IntentBot` (`from_models`, `predict`, `reply(text, ctx)`); ngữ cảnh `last_intent` nằm trong `ctx` của từng phiên; câu chưa hiểu ghi vào `logs/unknown.csv`.
 - `app.py`: Gradio Blocks, mỗi phiên một `gr.State`. Gradio được ghim `<6` vì dùng `Chatbot(type="messages")`. Tab "Chat" có mục "Dạy bot" (gửi câu + chủ đề đúng vào hàng chờ); tab "Quản trị" (mật khẩu env `ADMIN_PASSWORD`, compose mặc định `admin`) duyệt/xóa câu, train lại rồi thay biến toàn cục `BOT` bằng model mới.
 - `teach.py`: `them_cho_duyet` (câu, tag, `tra_loi` không bắt buộc) → `logs/pending.json`; `duyet` thêm câu vào `patterns` của intent có sẵn trong `data/intents.json`, có `tra_loi` thì ghi cặp `{"cau", "tra_loi"}` vào mục `qa` của intent (cùng câu hỏi bỏ dấu thì thay cặp cũ, ở mọi intent); ghi file tạm rồi `os.replace`; `xoa`; `train_lai` chạy `python train.py` ở tiến trình con, có khóa để chỉ một lần train chạy tại một thời điểm. Câu chưa duyệt không bao giờ vào dữ liệu train. Không tạo intent, không sửa `responses` / `followups`.
-- Mục `qa` trong `intents.json`: `bot.reply` so câu hỏi (bỏ dấu) với các cặp `qa` bằng `difflib` trước khi gọi model; độ giống ≥ `bot.QA_RATIO` (0.85) thì trả đúng câu trả lời đã dạy. `qa` không dùng để train (train chỉ đọc `patterns`), nên có hiệu lực ngay khi app nạp lại dữ liệu (tab Quản trị tự nạp lại sau khi duyệt).
+- Mục `qa` trong `intents.json`: `bot.reply` so câu hỏi (bỏ dấu) với các cặp `qa` trước khi gọi model, bằng cosine TF-IDF từ + cặp từ (IDF fit trên mọi `patterns` + câu `qa`, nên từ chung chung như "tôi muốn" nhẹ ký); cosine ≥ `bot.QA_SIM` (0.45, giữa mức câu cùng ý 0.54–0.83 và câu sai tối đa 0.35 đo ngày 2026-12-16) thì trả đúng câu trả lời đã dạy. `qa` không dùng để train (train chỉ đọc `patterns`), nên có hiệu lực ngay khi app nạp lại dữ liệu (tab Quản trị tự nạp lại sau khi duyệt).
 - `notebooks/train.ipynb`: bản trình bày (EDA, baseline, loss curve, confusion matrix). Notebook gọi lại các hàm ở trên và không ghi vào `models/`.
 - `.claude/`: skill `train-eval`, subagent `ml-reviewer` (chỉ đọc) và `test-writer` (chỉ ghi `tests/`).
 - `models/`, `reports/`, `logs/`: chứa kết quả sinh ra, đã git-ignore (chỉ giữ `.gitkeep`).
