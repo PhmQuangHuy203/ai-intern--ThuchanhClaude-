@@ -32,6 +32,7 @@ Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các
 1. Ở tab **Quản trị** → mục **Nhân viên chấm công**, thêm nhân viên: mã (ví dụ `NV001`), họ tên, mã PIN 4–6 số. Danh sách lưu ở `data/nhan_vien.json` (không commit lên git, PIN được băm). Sửa tên hoặc đổi PIN: nhập lại mã; để trống PIN nếu giữ PIN cũ.
 2. Nhân viên mở tab **Chấm công**, nhập mã + PIN rồi bấm **Vào ca** khi đến, **Tan ca** khi về. Bot báo giờ đã ghi, đi muộn / về sớm bao nhiêu phút (giờ chuẩn 8:30–17:30, nghỉ trưa 12:00–13:00) và số giờ làm trong ngày. Bấm **Xem bảng công tháng này** để xem lại lịch sử của mình. Sai PIN 5 lần thì mã đó bị khóa 5 phút.
 3. Quản trị xem bảng công ở mục **Bảng chấm công** (theo tháng, lọc theo mã nếu cần) và bấm **Xuất Excel** để tải file `.xlsx` gồm sheet *Tổng hợp* (ngày công, tổng giờ, số lần đi muộn / về sớm của từng người) và *Chi tiết* (từng ngày). Dữ liệu chấm công gốc nằm ở `logs/cham_cong.csv`.
+4. Sau khi nhập đúng mã + PIN ở tab Chấm công, nhân viên có thể hỏi trong tab **Chat**: `hôm nay tôi chấm công chưa?`, `tôi vào ca lúc mấy giờ?`, `mình tan ca chưa`. Bot trả lời theo dữ liệu chấm công (không qua model). Phiên chat nhớ mã nhân viên 15 phút; chưa nhập PIN hoặc quá 15 phút thì bot hướng dẫn sang tab Chấm công. Bot không hỏi PIN trong khung chat để PIN không hiện trong lịch sử hội thoại.
 
 ## Kết quả
 

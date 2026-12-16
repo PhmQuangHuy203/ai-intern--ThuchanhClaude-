@@ -180,12 +180,15 @@
         "chấm vân tay hay quét mặt vậy"
       ],
       "responses": [
-        "Bạn chấm công bằng nhận diện khuôn mặt ở máy cạnh cửa ra vào, cả lúc đến và lúc về. Bảng công xem trong phần mềm nhân sự, mục Chấm công.",
-        "Nếu quên chấm công, bạn tạo đơn giải trình công trên phần mềm nhân sự trong vòng 3 ngày để quản lý xác nhận."
+        "Bạn chấm công ngay trên trợ lý nội bộ: mở tab 🕘 Chấm công, nhập mã nhân viên và mã PIN, bấm Vào ca khi đến và Tan ca khi về. Bấm \"Xem bảng công tháng này\" để xem lại giờ vào, giờ ra của mình.",
+        "Mỗi ngày bạn chấm công 2 lần trong tab 🕘 Chấm công: Vào ca khi đến (giờ chuẩn 8:30) và Tan ca khi về (17:30). Muốn kiểm tra, cứ hỏi mình \"hôm nay tôi chấm công chưa?\"."
       ],
       "followups": {
-        "công tác": "Ngày đi công tác bạn tạo đơn Công tác trên phần mềm nhân sự, không cần chấm công tại máy.",
-        "điện thoại": "Chấm công qua ứng dụng điện thoại chỉ áp dụng cho nhân viên làm việc từ xa đã được duyệt."
+        "pin": "Mã PIN chấm công do phòng Nhân sự cấp cùng mã nhân viên. Quên PIN thì liên hệ phòng Nhân sự để đặt lại.",
+        "quên": "Nếu quên chấm công, bạn tạo đơn giải trình công trên phần mềm nhân sự trong vòng 3 ngày để quản lý xác nhận. Lần sau có thể hỏi mình \"hôm nay tôi chấm công chưa?\" để kiểm tra.",
+        "công tác": "Ngày đi công tác bạn tạo đơn Công tác trên phần mềm nhân sự, không cần chấm công trong tab Chấm công.",
+        "điện thoại": "Bạn chấm công được trên cả điện thoại: mở trang trợ lý nội bộ, vào tab 🕘 Chấm công, nhập mã nhân viên và mã PIN.",
+        "đi muộn": "Giờ vào ca chuẩn là 8:30, tan ca 17:30. Tab Chấm công tự ghi số phút đi muộn, về sớm vào bảng công của bạn."
       }
     },
     {

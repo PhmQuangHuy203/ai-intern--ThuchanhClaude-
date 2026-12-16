@@ -182,11 +182,27 @@ def _so_phut_lam(vao: datetime, ra: datetime) -> float:
 def cham(ma: str, pin: str, loai: str, nv_path: Path = config.NHAN_VIEN_PATH,
          log_path: Path = config.CHAM_CONG_LOG, luc: datetime | None = None) -> tuple[bool, str]:
     """Ghi một lượt vào ca (loai="vao") hoặc tan ca (loai="ra"). Trả về (thành công, thông báo)."""
+    _, ok, tb = cham_nhan_dien(ma, pin, loai, nv_path, log_path, luc)
+    return ok, tb
+
+
+def cham_nhan_dien(ma: str, pin: str, loai: str, nv_path: Path = config.NHAN_VIEN_PATH,
+                   log_path: Path = config.CHAM_CONG_LOG,
+                   luc: datetime | None = None) -> tuple[dict | None, bool, str]:
+    """Như `cham`, kèm nhân viên đã xác thực (None nếu sai mã/PIN) để app nhớ người dùng trong phiên.
+
+    Đúng PIN nhưng bị từ chối (vào ca lần hai, tan ca khi chưa vào) vẫn trả về nhân viên.
+    """
     if loai not in ("vao", "ra"):
         raise ValueError(f"loai phải là 'vao' hoặc 'ra', nhận '{loai}'")
     nv, loi = xac_thuc(ma, pin, nv_path)
     if nv is None:
-        return False, loi
+        return None, False, loi
+    ok, tb = _cham_da_xac_thuc(nv, loai, log_path, luc)
+    return nv, ok, tb
+
+
+def _cham_da_xac_thuc(nv: dict, loai: str, log_path: Path, luc: datetime | None) -> tuple[bool, str]:
     luc = luc or datetime.now(config.GIO_VN)
     ngay = f"{config.THU[luc.weekday()]} {luc:%d/%m/%Y}"
     with _khoa_ghi:
@@ -297,3 +313,45 @@ def xuat_excel(bang: list[list], tong: list[list], path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
     return path
+
+
+# ---- Hỏi trong khung chat: "hôm nay tôi chấm công chưa?" ----
+# Nhận ra câu hỏi tra cứu bằng quy tắc (không qua model): hành động chấm công + "chưa" / "lúc mấy giờ".
+# Câu hỏi quy định như "quên chấm công thì sao", "chưa chấm công thì bị gì" không khớp, vẫn để model trả lời.
+_CAU_TRA_CUU = re.compile(
+    r"(?<!\w)(cham cong|check ?in|check ?out|vao ca|tan ca|ra ca|cham vao|cham ra|quet the|quet van tay)"
+    r"(\s+\w+)?\s+(chua|luc may gio|luc may h|may gio|luc nao)(?!\w)"
+)
+# Phiên chat nhớ mã nhân viên bao lâu sau lần nhập đúng PIN gần nhất ở tab Chấm công
+NHO_PHIEN_GIAY = 15 * 60
+
+
+def la_cau_tra_cuu(text_khong_dau: str) -> bool:
+    """Câu (đã bỏ dấu, chữ thường) có phải hỏi trạng thái chấm công của chính mình không."""
+    return _CAU_TRA_CUU.search(text_khong_dau) is not None
+
+
+def trang_thai_hom_nay(ma: str, log_path: Path = config.CHAM_CONG_LOG, luc: datetime | None = None,
+                       nv_path: Path = config.NHAN_VIEN_PATH) -> str:
+    """Câu trả lời cho "hôm nay tôi chấm công chưa" của nhân viên `ma`."""
+    luc = luc or datetime.now(config.GIO_VN)
+    ma = chuan_hoa_ma(ma)
+    ngay = f"{config.THU[luc.weekday()]} {luc:%d/%m/%Y}"
+    hom_nay = [r for r in doc_luot(log_path) if r["luc"].date() == luc.date()]
+    bang = bang_cong(hom_nay, ma=ma)
+    ten = bang[0][2] if bang else doc_nhan_vien(nv_path).get(ma, {}).get("ten", ma)
+    if not bang or not bang[0][3]:
+        return (f"Hôm nay ({ngay}) **{ten}** chưa chấm công vào ca. "
+                "Bạn mở tab **🕘 Chấm công** và bấm **Vào ca** nhé.")
+    _, _, _, vao, ra, so_gio, muon, som, _ = bang[0]
+    tb = f"Rồi nhé! Hôm nay ({ngay}) **{ten}** đã vào ca lúc **{vao}**"
+    tb += f" (muộn {muon} phút)" if muon else ""
+    if not ra:
+        return tb + ", chưa tan ca. Nhớ bấm **Tan ca** trước khi về nhé."
+    return tb + (f" và tan ca lúc **{ra}**" + (f" (sớm {som} phút)" if som else "")
+                 + f", làm {_gio_phut(so_gio * 60)}.")
+
+
+CHUA_BIET_AI = ("Mình chưa biết bạn là ai nên chưa tra được 🙂 Bạn mở tab **🕘 Chấm công**, nhập mã NV + PIN "
+                "rồi bấm **Xem bảng công tháng này** (hoặc Vào ca / Tan ca), sau đó quay lại hỏi mình. "
+                f"Mình nhớ bạn trong {NHO_PHIEN_GIAY // 60} phút.")

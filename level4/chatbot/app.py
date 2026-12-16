@@ -6,6 +6,7 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 - Tab "Chat": hỏi đáp; mục "Dạy bot" để người dùng gửi câu kèm chủ đề đúng (và câu trả lời nếu muốn)
   vào hàng chờ duyệt.
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
+  Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
   ngay), train lại và nạp model mới; quản lý nhân viên chấm công, xem bảng công và xuất Excel.
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import hmac
 import tempfile
+import time
 from pathlib import Path
 
 import gradio as gr
@@ -23,6 +25,7 @@ import cham_cong as cc
 import config
 import teach
 from bot import CLARIFY, IntentBot
+from preprocess import normalize_no_accents
 
 BOT = IntentBot.from_models()
 
@@ -34,6 +37,7 @@ VI_DU = [
     "pass wifi cty la gi",
     "tôi muốn xin việc",
     "Thời tiết hôm nay thế nào?",
+    "hôm nay tôi chấm công chưa?",
 ]
 COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag", "tra_loi"]
 # Tên dễ đọc của từng chủ đề; tag mới chưa có ở đây thì hiện tag (bỏ dấu gạch dưới)
@@ -73,15 +77,26 @@ def lua_chon_chu_de() -> list[tuple[str, str]]:
 
 # ---- Tab Chat ----
 
-def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict):
+def tra_cuu_cham_cong(nv_phien: dict | None) -> str:
+    """Trả lời "hôm nay tôi chấm công chưa" theo nhân viên phiên này vừa xác thực ở tab Chấm công."""
+    if not nv_phien or time.monotonic() - nv_phien["luc"] > cc.NHO_PHIEN_GIAY:
+        return cc.CHUA_BIET_AI
+    return cc.trang_thai_hom_nay(nv_phien["ma"])
+
+
+def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None = None):
     """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập.
 
     Điền câu vừa hỏi sẵn vào mục "Dạy bot"; nếu bot chưa hiểu thì mở mục đó ra.
+    Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
         return "", lich_su, ctx, gr.update(), gr.update()
-    cau_tra_loi = BOT.reply(tin_nhan, ctx)
+    if cc.la_cau_tra_cuu(normalize_no_accents(tin_nhan)):
+        cau_tra_loi = tra_cuu_cham_cong(nv_phien)
+    else:
+        cau_tra_loi = BOT.reply(tin_nhan, ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
@@ -170,20 +185,25 @@ def train_lai(da_dang_nhap: bool):
 
 # ---- Tab Chấm công ----
 # Sau mỗi lần bấm, ô PIN được xóa để người sau dùng chung máy không thấy / dùng lại PIN.
+# Nhập đúng mã + PIN thì phiên nhớ mã nhân viên (cc.NHO_PHIEN_GIAY) để hỏi "hôm nay tôi chấm công chưa" ở tab Chat.
 
-def cham_vao(ma: str, pin: str):
-    _, tb = cc.cham(ma, pin, "vao")
-    return tb, "", gr.update(visible=False)
-
-
-def cham_ra(ma: str, pin: str):
-    _, tb = cc.cham(ma, pin, "ra")
-    return tb, "", gr.update(visible=False)
+def _nho(ma: str) -> dict:
+    return {"ma": cc.chuan_hoa_ma(ma), "luc": time.monotonic()}
 
 
-def xem_lich_su(ma: str, pin: str):
+def cham_vao(ma: str, pin: str, nv_phien):
+    nv, _, tb = cc.cham_nhan_dien(ma, pin, "vao")
+    return tb, "", gr.update(visible=False), (_nho(ma) if nv else nv_phien)
+
+
+def cham_ra(ma: str, pin: str, nv_phien):
+    nv, _, tb = cc.cham_nhan_dien(ma, pin, "ra")
+    return tb, "", gr.update(visible=False), (_nho(ma) if nv else nv_phien)
+
+
+def xem_lich_su(ma: str, pin: str, nv_phien):
     ok, tb, bang = cc.lich_su(ma, pin)
-    return tb, "", gr.update(value=bang, visible=bool(bang))
+    return tb, "", gr.update(value=bang, visible=bool(bang)), (_nho(ma) if ok else nv_phien)
 
 
 # ---- Quản trị: nhân viên và bảng công ----
@@ -324,6 +344,7 @@ theme = gr.themes.Soft(primary_hue="cyan", radius_size="lg",
 with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DIEN_SANG) as demo:
     ctx = gr.State({})  # ngữ cảnh riêng từng phiên (last_intent)
     da_dang_nhap = gr.State(False)  # đăng nhập Quản trị, riêng từng phiên
+    nv_phien = gr.State(None)  # nhân viên vừa nhập đúng mã + PIN ở tab Chấm công (để hỏi trong Chat)
 
     with gr.Tab("💬 Chat"):
         with gr.Column(elem_id="the-chat"):
@@ -411,7 +432,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                 bc_file = gr.File(label="File Excel", visible=False)
 
     # Chat
-    vao = [o_nhap, chat, ctx]
+    vao = [o_nhap, chat, ctx, nv_phien]
     ra = [o_nhap, chat, ctx, day_cau, mo_day]
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
@@ -420,9 +441,11 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_day.click(gui_day_bot, [day_cau, day_tag, day_tra_loi], [day_kq, day_tra_loi])
 
     # Chấm công
-    nut_vao.click(cham_vao, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
-    nut_ra.click(cham_ra, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
-    nut_ls.click(xem_lich_su, [cc_ma, cc_pin], [cc_kq, cc_pin, cc_bang])
+    cc_vao = [cc_ma, cc_pin, nv_phien]
+    cc_ra = [cc_kq, cc_pin, cc_bang, nv_phien]
+    nut_vao.click(cham_vao, cc_vao, cc_ra)
+    nut_ra.click(cham_ra, cc_vao, cc_ra)
+    nut_ls.click(xem_lich_su, cc_vao, cc_ra)
 
     # Quản trị
     ds_cho = [bang_cho, chon_cau, qt_kq]

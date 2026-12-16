@@ -162,3 +162,49 @@ def test_xuat_excel_hai_sheet(duong_dan, tmp_path):
     assert wb.sheetnames == ["Tổng hợp", "Chi tiết"]
     assert [o.value for o in wb["Chi tiết"][1]] == cc.COT_BANG
     assert wb["Chi tiết"]["B2"].value == "NV001" and wb["Tổng hợp"]["D2"].value == 8.0
+
+
+# ---- hỏi trong chat: "hôm nay tôi chấm công chưa?" ----
+from preprocess import normalize_no_accents  # noqa: E402
+
+
+@pytest.mark.parametrize("cau", [
+    "hôm nay tôi chấm công chưa?", "Tôi đã chấm công chưa", "hom nay toi cham cong roi chua",
+    "nay em check in chưa nhỉ", "sáng nay tôi vào ca lúc mấy giờ?", "mình tan ca chưa",
+    "em checkin chua", "tôi quẹt thẻ chưa",
+])
+def test_nhan_ra_cau_tra_cuu(cau):
+    assert cc.la_cau_tra_cuu(normalize_no_accents(cau))
+
+
+@pytest.mark.parametrize("cau", [
+    "Quên chấm công thì phải làm sao?", "Chưa chấm công thì bị gì?", "chấm công bằng gì",
+    "giờ làm việc thế nào", "Chấm công ở đâu?", "đi muộn có bị trừ lương không",
+])
+def test_khong_nham_cau_hoi_quy_dinh(cau):
+    assert not cc.la_cau_tra_cuu(normalize_no_accents(cau))
+
+
+def test_trang_thai_chua_vao_ca(duong_dan):
+    nv, log = duong_dan
+    tb = cc.trang_thai_hom_nay("nv001", log, _luc(14, 9), nv)
+    assert "Nguyễn Văn A" in tb and "chưa chấm công" in tb and "thứ Hai 14/12/2026" in tb
+
+
+def test_trang_thai_da_vao_chua_ra_va_da_ra(duong_dan):
+    nv, log = duong_dan
+    _cham(duong_dan, "vao", _luc(14, 8, 40))
+    tb = cc.trang_thai_hom_nay("NV001", log, _luc(14, 10), nv)
+    assert "08:40" in tb and "muộn 10 phút" in tb and "chưa tan ca" in tb
+    _cham(duong_dan, "ra", _luc(14, 17, 30))
+    tb = cc.trang_thai_hom_nay("NV001", log, _luc(14, 18), nv)
+    assert "tan ca lúc **17:30**" in tb and "7 giờ 50 phút" in tb
+    # Hôm sau chưa chấm thì báo chưa chấm, không lấy dữ liệu hôm trước
+    assert "chưa chấm công" in cc.trang_thai_hom_nay("NV001", log, _luc(15, 9), nv)
+
+
+def test_cham_nhan_dien_tra_ve_nhan_vien_ca_khi_bi_tu_choi(duong_dan):
+    nv, log = duong_dan
+    assert cc.cham_nhan_dien("NV001", "9999", "vao", nv, log, _luc(14, 8))[0] is None
+    nv_dung, ok, _ = cc.cham_nhan_dien("NV001", "1234", "ra", nv, log, _luc(14, 8))  # chưa vào ca
+    assert nv_dung["ma"] == "NV001" and not ok
