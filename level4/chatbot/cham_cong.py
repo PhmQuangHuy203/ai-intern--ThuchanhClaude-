@@ -92,20 +92,20 @@ def luu_nhan_vien(ma: str, ten: str, pin: str, path: Path = config.NHAN_VIEN_PAT
     """Thêm nhân viên mới (bắt buộc có PIN) hoặc sửa nhân viên cũ (PIN để trống thì giữ PIN cũ)."""
     ma, ten, pin = chuan_hoa_ma(ma), (ten or "").strip(), (pin or "").strip()
     if not MA_HOP_LE.match(ma):
-        return False, "Mã NV chỉ gồm chữ, số, '-' hoặc '_', dài 2–20 ký tự."
+        return False, "❌ Chưa lưu: mã NV chỉ gồm chữ, số, '-' hoặc '_', dài 2–20 ký tự."
     if not ten:
-        return False, "Chưa nhập họ tên."
+        return False, "❌ Chưa lưu: chưa nhập họ tên."
     if pin and not PIN_HOP_LE.match(pin):
-        return False, "Mã PIN phải gồm 4–6 chữ số."
+        return False, f"❌ Chưa lưu: mã PIN phải gồm 4–6 chữ số (bạn đã nhập {len(pin)} ký tự{'' if pin.isdigit() else ', có ký tự không phải số'})."
     with _khoa_ghi:
         ds = doc_nhan_vien(path)
         cu = ds.get(ma)
         if cu is None and not pin:
-            return False, "Nhân viên mới cần có mã PIN."
+            return False, "❌ Chưa lưu: nhân viên mới cần có mã PIN."
         ds[ma] = {"ten": ten, "pin": bam_pin(pin) if pin else cu["pin"]}
         _ghi_json(path, ds)
     _sai_pin.pop(ma, None)
-    return True, f"Đã {'cập nhật' if cu else 'thêm'} nhân viên {ma} – {ten}."
+    return True, f"✅ Đã {'cập nhật' if cu else 'thêm'} nhân viên {ma} – {ten}."
 
 
 def xoa_nhan_vien(ma: str, path: Path = config.NHAN_VIEN_PATH) -> tuple[bool, str]:

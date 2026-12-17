@@ -116,6 +116,9 @@ def gui_day_bot(cau: str, tag: str | None, tra_loi: str):
 
 
 # ---- Tab Quản trị ----
+# Trạng thái đăng nhập nằm ở máy chủ (gr.State): app khởi động lại thì mất, dù trang vẫn hiện khu Quản trị.
+CHUA_DANG_NHAP = ("⚠️ Phiên quản trị đã hết (app vừa khởi động lại hoặc chưa đăng nhập). "
+                  "Bấm F5, nhập mật khẩu và bấm **Đăng nhập** lại rồi thao tác lại.")
 
 def _bang_cho_duyet():
     cho = teach.doc_cho_duyet()
@@ -142,7 +145,7 @@ def _an_hien(hien: bool):
 
 def lam_moi(da_dang_nhap: bool):
     if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), "Chưa đăng nhập."
+        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
     return *_bang_cho_duyet(), ""
 
 
@@ -150,7 +153,7 @@ def duyet_cau(da_dang_nhap: bool, ids: list[int]):
     """Ghi câu đã duyệt vào intents.json rồi nạp lại bot: cặp hỏi–đáp có hiệu lực ngay, chưa cần train."""
     global BOT
     if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), "Chưa đăng nhập."
+        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
     if not ids:
         return *_bang_cho_duyet(), "Chưa chọn câu nào."
     n = teach.duyet(ids)
@@ -164,7 +167,7 @@ def duyet_cau(da_dang_nhap: bool, ids: list[int]):
 
 def xoa_cau(da_dang_nhap: bool, ids: list[int]):
     if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), "Chưa đăng nhập."
+        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
     if not ids:
         return *_bang_cho_duyet(), "Chưa chọn câu nào."
     n = teach.xoa(ids)
@@ -175,7 +178,7 @@ def train_lai(da_dang_nhap: bool):
     """Train lại bằng train.py rồi nạp model mới cho mọi phiên chat."""
     global BOT
     if not da_dang_nhap:
-        return "Chưa đăng nhập.", gr.update(), gr.update()
+        return CHUA_DANG_NHAP, gr.update(), gr.update()
     ok, log = teach.train_lai()
     if not ok:
         return f"Train thất bại, bot vẫn dùng model cũ.\n\n{log}", gr.update(), gr.update()
@@ -214,14 +217,14 @@ def ds_nhan_vien(da_dang_nhap: bool):
 
 def luu_nv(da_dang_nhap: bool, ma: str, ten: str, pin: str):
     if not da_dang_nhap:
-        return [], "Chưa đăng nhập.", gr.update()
+        return [], CHUA_DANG_NHAP, gr.update()
     ok, tb = cc.luu_nhan_vien(ma, ten, pin)
     return cc.bang_nhan_vien(), tb, ("" if ok else gr.update())
 
 
 def xoa_nv(da_dang_nhap: bool, ma: str):
     if not da_dang_nhap:
-        return [], "Chưa đăng nhập."
+        return [], CHUA_DANG_NHAP
     _, tb = cc.xoa_nhan_vien(ma)
     return cc.bang_nhan_vien(), tb
 
@@ -236,7 +239,7 @@ def _tinh_bang(thang: str, ma: str):
 
 def xem_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
     if not da_dang_nhap:
-        return [], [], "Chưa đăng nhập.", gr.update(visible=False)
+        return [], [], CHUA_DANG_NHAP, gr.update(visible=False)
     bang, tong, tb = _tinh_bang(thang, ma)
     if bang is None:
         return [], [], tb, gr.update(visible=False)
@@ -245,7 +248,7 @@ def xem_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
 
 def xuat_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
     if not da_dang_nhap:
-        return [], [], "Chưa đăng nhập.", gr.update(visible=False)
+        return [], [], CHUA_DANG_NHAP, gr.update(visible=False)
     bang, tong, tb = _tinh_bang(thang, ma)
     if bang is None:
         return [], [], tb, gr.update(visible=False)
@@ -381,7 +384,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             gr.HTML(DAU_CHAM_CONG)
             with gr.Row():
                 cc_ma = gr.Textbox(label="Mã nhân viên", placeholder="VD: NV001")
-                cc_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số")
+                cc_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số", max_length=6)
             with gr.Row():
                 nut_vao = gr.Button("🟢 Vào ca", elem_id="nut-vao")
                 nut_ra = gr.Button("🔴 Tan ca", elem_id="nut-ra")
@@ -412,7 +415,8 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                 with gr.Row():
                     nv_ma = gr.Textbox(label="Mã NV", placeholder="NV001")
                     nv_ten = gr.Textbox(label="Họ tên")
-                    nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password")
+                    nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password", max_length=6,
+                                        placeholder="4–6 chữ số")
                 with gr.Row():
                     nut_luu_nv = gr.Button("Lưu nhân viên", variant="primary")
                     nut_xoa_nv = gr.Button("Xóa nhân viên (theo mã)", variant="stop")
