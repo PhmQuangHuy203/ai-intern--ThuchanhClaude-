@@ -120,6 +120,12 @@ class IntentBot:
         bot.model_name = best["name"]
         return bot
 
+    def voi_du_lieu(self, intents: list[dict]) -> "IntentBot":
+        """Bot mới dùng lại model đang chạy với dữ liệu trả lời mới (không đọc lại models/, an toàn khi đang train)."""
+        bot = IntentBot(self.classifier, intents, self.threshold, self.log_path)
+        bot.model_name = getattr(self, "model_name", "")
+        return bot
+
     # ---- dự đoán ----
     def predict(self, text: str) -> tuple[str, float]:
         """Trả về (intent có xác suất cao nhất, xác suất đó)."""

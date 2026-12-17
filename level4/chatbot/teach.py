@@ -8,7 +8,8 @@ Luồng:
 3. `train_lai` chạy lại đúng quy trình của train.py (CV, chọn model, chọn ngưỡng) trong tiến trình con.
    Sau đó app nạp lại model mới.
 
-Chỉ thêm vào intent đã có; tạo intent mới hoặc sửa `responses` / `followups` vẫn làm bằng tay trong intents.json.
+Ngoài ra quản trị sửa được câu trả lời đang có (`responses`, `followups`, `qa`) bằng `sua_cau_tra_loi`.
+Tạo intent mới, thêm / bớt từ khóa `followups` vẫn làm bằng tay trong intents.json.
 """
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ from preprocess import normalize, normalize_no_accents
 
 # Chỉ cho một lần train chạy tại một thời điểm
 _KHOA_TRAIN = threading.Lock()
+# Đọc - sửa - ghi intents.json phải trọn một lượt, để hai quản trị thao tác cùng lúc không ghi đè nhau
+_KHOA_DU_LIEU = threading.Lock()
 # Câu dạy bot dài quá thường là dán nhầm; giới hạn để hàng chờ gọn
 MAX_DO_DAI = 200
 MAX_TRA_LOI = 500
@@ -107,6 +110,11 @@ def duyet(
       intent nào thì thay câu trả lời cũ, nên dạy lại cùng câu hỏi là cách cập nhật câu trả lời.
     Trả về số câu đã làm thay đổi dữ liệu. Câu trùng hoàn toàn hoặc thuộc intent đã bị xóa chỉ bị bỏ khỏi hàng chờ.
     """
+    with _KHOA_DU_LIEU:
+        return _duyet(ids, intents_path, pending_path)
+
+
+def _duyet(ids: list[int], intents_path: Path, pending_path: Path) -> int:
     ids = {int(i) for i in ids}
     cho = doc_cho_duyet(pending_path)
     data = _doc_json(intents_path, {"intents": []})
@@ -154,6 +162,66 @@ def xoa(ids: list[int], pending_path: Path = config.PENDING_PATH) -> int:
     con_lai = [c for c in cho if c["id"] not in ids]
     _ghi_json(con_lai, pending_path)
     return len(cho) - len(con_lai)
+
+
+def _cac_muc(it: dict) -> list[tuple[str, str, str]]:
+    """(mã mục, mô tả, câu trả lời) của mọi câu trả lời trong một intent.
+
+    Mã mục: "responses:<số thứ tự>", "followups:<từ khóa>", "qa:<câu hỏi>".
+    """
+    khong_dung = " (không dùng: chủ đề này chỉ trả lời theo từ khóa)" if it.get("chi_theo_tu_khoa") else ""
+    return (
+        [(f"responses:{i}", f"Câu trả lời chung {i + 1}{khong_dung}", c) for i, c in enumerate(it["responses"])]
+        + [(f"followups:{k}", f"Khi câu hỏi có từ \"{k}\"", c) for k, c in it.get("followups", {}).items()]
+        + [(f"qa:{q['cau']}", f"Câu đã dạy \"{q['cau']}\"", q["tra_loi"]) for q in it.get("qa", [])]
+    )
+
+
+def ds_cau_tra_loi(tag: str, intents_path: Path = config.INTENTS_PATH) -> list[tuple[str, str, str]]:
+    """Các câu trả lời sửa được của chủ đề `tag`: [(mã mục, mô tả, câu trả lời), ...]; tag lạ -> []."""
+    for it in _doc_json(intents_path, {"intents": []})["intents"]:
+        if it["tag"] == tag:
+            return _cac_muc(it)
+    return []
+
+
+def sua_cau_tra_loi(
+    tag: str, muc: str, cu: str, moi: str, intents_path: Path = config.INTENTS_PATH,
+) -> tuple[bool, str]:
+    """Thay câu trả lời ở mục `muc` (mã do `ds_cau_tra_loi` trả về) của chủ đề `tag`. Trả về (đã lưu?, thông báo).
+
+    `cu` là câu trả lời lúc quản trị mở ra sửa: dữ liệu hiện tại khác `cu` nghĩa là người khác vừa sửa,
+    khi đó không lưu để khỏi ghi đè.
+    """
+    moi = (moi or "").strip()
+    if not tag or not muc:
+        return False, "❌ Chưa lưu: hãy chọn chủ đề và câu trả lời cần sửa."
+    if not moi:
+        return False, "❌ Chưa lưu: câu trả lời không được để trống."
+    if len(moi) > MAX_TRA_LOI:
+        return False, f"❌ Chưa lưu: câu trả lời dài {len(moi)} ký tự (tối đa {MAX_TRA_LOI})."
+    with _KHOA_DU_LIEU:
+        data = _doc_json(intents_path, {"intents": []})
+        it = next((x for x in data["intents"] if x["tag"] == tag), None)
+        hien_tai = {m: c for m, _, c in _cac_muc(it)} if it else {}
+        if muc not in hien_tai or hien_tai[muc] != cu:
+            return False, "❌ Chưa lưu: câu trả lời này vừa được thay đổi ở nơi khác. Hãy chọn lại chủ đề rồi sửa lại."
+        if moi == cu.strip():
+            return False, "Nội dung không thay đổi, không cần lưu."
+        loai, khoa = muc.split(":", 1)
+        if loai == "responses":
+            it["responses"][int(khoa)] = moi
+        elif loai == "followups":
+            it["followups"][khoa] = moi
+        else:
+            next(q for q in it["qa"] if q["cau"] == khoa)["tra_loi"] = moi
+        _ghi_json(data, intents_path)
+        # Cùng một câu trả lời có thể nằm ở nhiều mục; nhắc để bot không trả lời hai kiểu khác nhau
+        con_lai = [f"{x['tag']} – {mo_ta}" for x in data["intents"] for _, mo_ta, c in _cac_muc(x) if c == cu]
+    tb = "✅ Đã lưu. Bot dùng câu trả lời mới ngay, không cần train lại."
+    if con_lai:
+        tb += "\n\n⚠️ Câu trả lời cũ vẫn còn ở: " + "; ".join(con_lai) + ". Sửa thêm nếu cần."
+    return True, tb
 
 
 def train_lai(timeout: int = 900) -> tuple[bool, str]:

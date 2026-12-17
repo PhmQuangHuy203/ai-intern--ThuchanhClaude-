@@ -25,7 +25,9 @@ Thử các câu sau:
 2. Ở tab **Quản trị**, đăng nhập bằng mật khẩu `ADMIN_PASSWORD` (mặc định `admin`; đổi bằng file `.env` cạnh `compose.yaml`, ví dụ `ADMIN_PASSWORD=matkhaucuaban`). Chọn câu rồi bấm **Duyệt** để thêm vào `data/intents.json`, hoặc bấm **Xóa** để bỏ. Câu hỏi được thêm vào `patterns`. Nếu có câu trả lời, cặp hỏi–đáp được lưu vào mục `qa` và **có hiệu lực ngay**: hỏi đúng hoặc gần giống câu đó, bot trả đúng câu trả lời đã dạy. Dạy lại cùng câu hỏi với câu trả lời khác thì câu trả lời cũ được thay.
 3. Bấm **Train lại và nạp model mới** (khoảng 1 phút) để bot nhận ra cả những cách hỏi tương tự. Bot dùng model mới ngay, không cần khởi động lại app.
 
-Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các câu gần giống. Câu trả lời chung của chủ đề (`responses`, `followups`) không đổi. Muốn đổi những câu này, hoặc tạo chủ đề mới, thì vẫn sửa `data/intents.json` bằng tay.
+Câu trả lời đã dạy chỉ áp dụng cho đúng câu hỏi đó và các câu gần giống. Câu trả lời chung của chủ đề (`responses`, `followups`) không đổi.
+
+Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa câu trả lời**, chọn chủ đề, chọn câu trả lời (câu chung, câu theo từ khóa hoặc câu đã dạy), sửa rồi bấm **Lưu câu trả lời**. Bot dùng câu mới **ngay, không cần train lại**. Nếu câu trả lời cũ còn nằm ở mục khác, app sẽ nhắc để sửa nốt. Tạo chủ đề mới, thêm hoặc xóa câu trả lời thì vẫn sửa `data/intents.json` bằng tay.
 
 ### Chấm công
 
@@ -73,6 +75,6 @@ docker compose build                               # sau khi sửa code: service
 | `evaluate.py` | Metric, CV out-of-fold, chọn ngưỡng, vẽ confusion matrix và loss curve |
 | `train.py` | Entrypoint: train mọi ứng viên, chọn model, sinh `MODEL_REPORT.md` |
 | `bot.py`, `app.py` | Logic chatbot và giao diện Gradio (tab Chat, tab Quản trị) |
-| `teach.py` | Dạy bot: hàng chờ câu mới, duyệt vào `intents.json`, train lại |
+| `teach.py` | Dạy bot: hàng chờ câu mới, duyệt vào `intents.json`, sửa câu trả lời, train lại |
 | `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

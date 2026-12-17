@@ -8,7 +8,7 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
-  ngay), train lại và nạp model mới; quản lý nhân viên chấm công, xem bảng công và xuất Excel.
+  ngay), sửa câu trả lời đang có, train lại và nạp model mới; quản lý nhân viên chấm công, xem bảng công và xuất Excel.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -25,6 +25,7 @@ import cham_cong as cc
 import config
 import teach
 from bot import CLARIFY, IntentBot
+from dataset import load_intents
 from preprocess import normalize_no_accents
 
 BOT = IntentBot.from_models()
@@ -189,6 +190,50 @@ def train_lai(da_dang_nhap: bool):
         return f"Train thất bại, bot vẫn dùng model cũ.\n\n{log}", gr.update(), gr.update()
     BOT = IntentBot.from_models()
     return log, thong_tin_model(), gr.update(choices=lua_chon_chu_de())
+
+
+# ---- Quản trị: sửa câu trả lời ----
+
+def _lua_chon_muc(tag: str | None) -> list[tuple[str, str]]:
+    """(nhãn, mã mục) cho dropdown. Nhãn không kèm câu trả lời, để sau khi lưu không còn hiện nội dung cũ."""
+    return [(mo_ta, muc) for muc, mo_ta, _ in teach.ds_cau_tra_loi(tag or "")]
+
+
+def _ds_chu_de() -> list[tuple[str, str]]:
+    return [(ten_chu_de(t), t) for t in BOT.intents]
+
+
+def mo_sua():
+    """Sau khi đăng nhập: nạp danh sách chủ đề, xóa phần đang sửa của lần trước."""
+    return gr.update(choices=_ds_chu_de(), value=None), gr.update(choices=[], value=None), "", "", ""
+
+
+def chon_chu_de_sua(da_dang_nhap: bool, tag: str | None):
+    if not da_dang_nhap:
+        return gr.update(choices=[], value=None), "", "", CHUA_DANG_NHAP
+    return gr.update(choices=_lua_chon_muc(tag), value=None), "", "", ""
+
+
+def chon_muc_sua(da_dang_nhap: bool, tag: str | None, muc: str | None):
+    """Đưa câu trả lời hiện tại vào ô sửa, và nhớ lại để lúc lưu biết có ai sửa trước không."""
+    if not da_dang_nhap:
+        return "", "", CHUA_DANG_NHAP
+    cau = {m: c for m, _, c in teach.ds_cau_tra_loi(tag or "")}.get(muc)
+    if cau is None:
+        return "", "", "Hãy chọn một câu trả lời trong danh sách."
+    return cau, cau, ""
+
+
+def luu_cau_tra_loi(da_dang_nhap: bool, tag: str | None, muc: str | None, cu: str, moi: str):
+    """Lưu câu trả lời rồi cho bot dùng ngay (giữ nguyên model)."""
+    global BOT
+    if not da_dang_nhap:
+        return cu, CHUA_DANG_NHAP
+    ok, tb = teach.sua_cau_tra_loi(tag or "", muc or "", cu, moi)
+    if not ok:
+        return cu, tb
+    BOT = BOT.voi_du_lieu(load_intents())
+    return moi.strip(), tb
 
 
 # ---- Tab Chấm công ----
@@ -413,6 +458,18 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
             log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
 
+            with gr.Accordion("✏️ Sửa câu trả lời", open=False):
+                gr.Markdown("Chọn chủ đề, chọn câu trả lời, sửa rồi bấm Lưu. Bot dùng câu mới ngay, không cần train lại. "
+                            "Có thể dùng `{gio}`, `{thu}`, `{ngay}` để bot tự điền giờ, thứ, ngày hiện tại.")
+                sua_tag = gr.Dropdown(label="Chủ đề", choices=_ds_chu_de(), value=None)
+                # allow_custom_value: app khởi động lại thì máy chủ quên danh sách đã nạp; không có cờ này Gradio
+                # báo lỗi "not in the list of choices" thay vì CHUA_DANG_NHAP. Giá trị lạ bị teach.sua_cau_tra_loi từ chối.
+                sua_muc = gr.Dropdown(label="Câu trả lời cần sửa", choices=[], value=None, allow_custom_value=True)
+                sua_noi_dung = gr.Textbox(label="Nội dung", lines=4, max_length=teach.MAX_TRA_LOI)
+                sua_cu = gr.State("")  # nội dung lúc mở ra sửa
+                nut_luu_tl = gr.Button("Lưu câu trả lời", variant="primary")
+                sua_kq = gr.Markdown()
+
             with gr.Accordion("👥 Nhân viên chấm công", open=False):
                 gr.Markdown("Thêm mới cần đủ mã, họ tên, PIN. Sửa nhân viên cũ: nhập mã + tên mới; "
                             "để trống PIN nếu giữ PIN cũ. PIN được băm trước khi lưu.")
@@ -459,8 +516,15 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     # Quản trị
     ds_cho = [bang_cho, chon_cau, qt_kq]
     dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt, bang_cho, chon_cau]
-    nut_dang_nhap.click(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv)
-    o_mat_khau.submit(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv)
+    mo_sua_ra = [sua_tag, sua_muc, sua_noi_dung, sua_cu, sua_kq]
+    for su_kien in (nut_dang_nhap.click, o_mat_khau.submit):
+        su_kien(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv).then(
+            mo_sua, None, mo_sua_ra)
+    # .input: chỉ chạy khi người dùng chọn, không chạy khi code đặt lại danh sách
+    sua_tag.input(chon_chu_de_sua, [da_dang_nhap, sua_tag], [sua_muc, sua_noi_dung, sua_cu, sua_kq])
+    sua_muc.input(chon_muc_sua, [da_dang_nhap, sua_tag, sua_muc], [sua_noi_dung, sua_cu, sua_kq])
+    nut_luu_tl.click(luu_cau_tra_loi, [da_dang_nhap, sua_tag, sua_muc, sua_cu, sua_noi_dung],
+                     [sua_cu, sua_kq])
     nut_luu_nv.click(luu_nv, [da_dang_nhap, nv_ma, nv_ten, nv_pin], [bang_nv, nv_kq, nv_pin])
     nut_xoa_nv.click(xoa_nv, [da_dang_nhap, nv_ma], [bang_nv, nv_kq])
     bc_ra = [bc_tong, bc_chi_tiet, bc_kq, bc_file]
