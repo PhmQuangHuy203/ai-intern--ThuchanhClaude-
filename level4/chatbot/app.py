@@ -3,8 +3,7 @@
 Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên câu nối tiếp như
 "còn thứ Bảy thì sao?" chỉ dựa vào câu trước của chính người đó.
 
-- Tab "Chat": hỏi đáp; mục "Dạy bot" để người dùng gửi câu kèm chủ đề đúng (và câu trả lời nếu muốn)
-  vào hàng chờ duyệt.
+- Tab "Chat": hỏi đáp.
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
@@ -24,7 +23,7 @@ import gradio as gr
 import cham_cong as cc
 import config
 import teach
-from bot import CLARIFY, IntentBot
+from bot import IntentBot
 from dataset import load_intents
 from preprocess import normalize_no_accents
 
@@ -69,14 +68,6 @@ def thong_tin_model() -> str:
     return f"Model `{BOT.model_name}` · ngưỡng hỏi lại {BOT.threshold:.2f}"
 
 
-def lua_chon_chu_de() -> list[tuple[str, str]]:
-    """(nhãn hiển thị, tag) cho dropdown: tên chủ đề kèm một câu mẫu để người dùng dễ hiểu."""
-    return [
-        (f"{ten_chu_de(tag)} – ví dụ: {it['patterns'][0]}", tag)
-        for tag, it in BOT.intents.items() if it["patterns"]
-    ]
-
-
 # ---- Tab Chat ----
 
 def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
@@ -96,29 +87,21 @@ def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
 def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None = None):
     """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập.
 
-    Điền câu vừa hỏi sẵn vào mục "Dạy bot"; nếu bot chưa hiểu thì mở mục đó ra.
     Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
-        return "", lich_su, ctx, gr.update(), gr.update()
+        return "", lich_su, ctx
     cau_tra_loi = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien) or BOT.reply(tin_nhan, ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
     ]
-    mo = gr.update(open=True) if cau_tra_loi == CLARIFY else gr.update()
-    return "", lich_su, ctx, tin_nhan, mo
+    return "", lich_su, ctx
 
 
 def xoa():
     return loi_chao(), {}
-
-
-def gui_day_bot(cau: str, tag: str | None, tra_loi: str):
-    ok, thong_bao = teach.them_cho_duyet(cau, tag or "", tra_loi=tra_loi)
-    # Gửi được thì xóa ô câu trả lời để lần dạy sau không gửi nhầm câu trả lời cũ
-    return thong_bao, ("" if ok else gr.update())
 
 
 # ---- Tab Quản trị ----
@@ -184,12 +167,12 @@ def train_lai(da_dang_nhap: bool):
     """Train lại bằng train.py rồi nạp model mới cho mọi phiên chat."""
     global BOT
     if not da_dang_nhap:
-        return CHUA_DANG_NHAP, gr.update(), gr.update()
+        return CHUA_DANG_NHAP, gr.update()
     ok, log = teach.train_lai()
     if not ok:
-        return f"Train thất bại, bot vẫn dùng model cũ.\n\n{log}", gr.update(), gr.update()
+        return f"Train thất bại, bot vẫn dùng model cũ.\n\n{log}", gr.update()
     BOT = IntentBot.from_models()
-    return log, thong_tin_model(), gr.update(choices=lua_chon_chu_de())
+    return log, thong_tin_model()
 
 
 # ---- Quản trị: sửa câu trả lời ----
@@ -358,9 +341,6 @@ body, .gradio-container {{ background: #eef3f6 !important; }}
 #the-cham-cong > div:not(#dau-chat) {{ padding-left: 18px; padding-right: 18px; }}
 #nut-vao {{ background: #22b573 !important; color: #fff !important; }}
 #nut-ra {{ background: #f06b5b !important; color: #fff !important; }}
-
-/* Dạy bot: thẻ riêng, cùng bề rộng với khung chat */
-#day-bot {{ max-width: 520px; margin: 14px auto 0; border-radius: 18px !important; background: #fff !important; }}
 """
 # Ép giao diện sáng để khớp màu thiết kế (trình duyệt đang chế độ tối thì Gradio tự chuyển sang tối)
 EP_GIAO_DIEN_SANG = """
@@ -416,18 +396,6 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             with gr.Row(elem_id="chan-chat"):
                 o_model = gr.Markdown(thong_tin_model())
                 nut_xoa = gr.Button("🗑 Xóa hội thoại", size="sm", scale=0, elem_id="nut-xoa")
-
-        with gr.Accordion("🧑‍🏫 Dạy bot: bot trả lời sai hoặc chưa hiểu?", open=False, elem_id="day-bot") as mo_day:
-            gr.Markdown(
-                "Chọn đúng chủ đề cho câu hỏi. Có thể nhập câu trả lời bot nên dùng cho đúng câu hỏi này. "
-                "Quản trị viên duyệt trước khi bot học."
-            )
-            day_cau = gr.Textbox(label="Câu hỏi")
-            day_tag = gr.Dropdown(choices=lua_chon_chu_de(), label="Chủ đề đúng", value=None)
-            day_tra_loi = gr.Textbox(label="Câu trả lời đúng (không bắt buộc)", lines=2,
-                                     placeholder="Ví dụ: Mật khẩu wifi mới của công ty là 88888888.")
-            nut_day = gr.Button("Gửi để duyệt", variant="primary")
-            day_kq = gr.Markdown()
 
     with gr.Tab("🕘 Chấm công"):
         with gr.Column(elem_id="the-cham-cong"):
@@ -499,12 +467,11 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
 
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
-    ra = [o_nhap, chat, ctx, day_cau, mo_day]
+    ra = [o_nhap, chat, ctx]
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
     nut_xoa.click(xoa, None, [chat, ctx])
     chat.clear(xoa, None, [chat, ctx])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
-    nut_day.click(gui_day_bot, [day_cau, day_tag, day_tra_loi], [day_kq, day_tra_loi])
 
     # Chấm công
     cc_vao = [cc_ma, cc_pin, nv_phien]
@@ -533,7 +500,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_lam_moi.click(lam_moi, da_dang_nhap, ds_cho)
     nut_duyet.click(duyet_cau, [da_dang_nhap, chon_cau], ds_cho)
     nut_bo.click(xoa_cau, [da_dang_nhap, chon_cau], ds_cho)
-    nut_train.click(train_lai, da_dang_nhap, [log_train, o_model, day_tag])
+    nut_train.click(train_lai, da_dang_nhap, [log_train, o_model])
 
 
 if __name__ == "__main__":

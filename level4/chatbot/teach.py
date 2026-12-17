@@ -1,7 +1,7 @@
-"""Dạy bot qua giao diện chat: hàng chờ câu mới -> quản trị duyệt -> thêm vào intents.json -> train lại.
+"""Dữ liệu dạy bot: hàng chờ câu mới -> quản trị duyệt -> thêm vào intents.json -> train lại.
 
 Luồng:
-1. Người dùng chọn đúng chủ đề cho một câu hỏi (có thể kèm câu trả lời) -> `them_cho_duyet` ghi vào
+1. `them_cho_duyet` (giao diện chat không còn gọi) ghi câu hỏi + chủ đề đúng (có thể kèm câu trả lời) vào
    logs/pending.json. Câu chưa được duyệt thì KHÔNG ảnh hưởng gì tới bot (tránh bị dạy sai).
 2. Quản trị (tab Quản trị, có mật khẩu) gọi `duyet` -> câu được thêm vào `patterns` của intent, câu trả lời
    (nếu có) thành một cặp trong `qa` mà bot dùng ngay khi nạp lại dữ liệu; hoặc `xoa` -> bỏ khỏi hàng chờ.
