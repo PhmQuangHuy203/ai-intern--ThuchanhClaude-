@@ -355,3 +355,56 @@ def trang_thai_hom_nay(ma: str, log_path: Path = config.CHAM_CONG_LOG, luc: date
 CHUA_BIET_AI = ("Mình chưa biết bạn là ai nên chưa tra được 🙂 Bạn mở tab **🕘 Chấm công**, nhập mã NV + PIN "
                 "rồi bấm **Xem bảng công tháng này** (hoặc Vào ca / Tan ca), sau đó quay lại hỏi mình. "
                 f"Mình nhớ bạn trong {NHO_PHIEN_GIAY // 60} phút.")
+
+
+# ---- Hỏi trong khung chat: "tháng này tôi đi muộn mấy lần?" ----
+# Cần đủ 3 phần: chủ thể (tôi / mình / tháng này…), mục thống kê (đi muộn, về sớm, ngày công, số giờ)
+# và từ hỏi số lượng (mấy, bao nhiêu). Không dùng "muon" đứng một mình vì bỏ dấu thì trùng với "muốn".
+_TK_CHU_THE = re.compile(r"(?<!\w)(thang nay|thang truoc|toi|minh|em|tui)(?!\w)")
+_TK_MUON = re.compile(r"(?<!\w)(di muon|den muon|vao muon|di tre|den tre|vao tre)(?!\w)")
+_TK_SOM = re.compile(r"(?<!\w)(ve som|ra som|tan som)(?!\w)")
+_TK_CONG = re.compile(r"(?<!\w)(ngay cong|lam bao nhieu ngay|lam may ngay|lam bao nhieu gio|lam duoc bao nhieu gio|so gio lam|may gio lam)(?!\w)")
+_TK_HOI = re.compile(r"(?<!\w)(may|bao nhieu|bn)(?!\w)")
+# Câu hỏi quy định ("đi muộn mấy lần thì bị phạt?") để model trả lời
+_TK_LOAI_TRU = re.compile(r"(?<!\w)(bi phat|bi tru|thi bi|co bi|quy dinh|thi sao|duoc phep)(?!\w)")
+TOI_DA_LIET_KE = 10
+
+
+def la_cau_thong_ke(text_khong_dau: str) -> bool:
+    """Câu (đã bỏ dấu) có phải hỏi thống kê chấm công trong tháng của chính mình không."""
+    t = text_khong_dau
+    co_muc = _TK_MUON.search(t) or _TK_SOM.search(t) or _TK_CONG.search(t)
+    return bool(co_muc and _TK_CHU_THE.search(t) and _TK_HOI.search(t) and not _TK_LOAI_TRU.search(t))
+
+
+def thong_ke_thang(ma: str, text_khong_dau: str, log_path: Path = config.CHAM_CONG_LOG,
+                   luc: datetime | None = None, nv_path: Path = config.NHAN_VIEN_PATH) -> str:
+    """Trả lời câu hỏi thống kê tháng này (hoặc "tháng trước") của nhân viên `ma`."""
+    luc = luc or datetime.now(config.GIO_VN)
+    if re.search(r"(?<!\w)thang truoc(?!\w)", text_khong_dau):
+        luc = luc.replace(day=1) - timedelta(days=1)
+        ten_thang = f"Tháng trước ({luc:%m/%Y})"
+    else:
+        ten_thang = f"Tháng này ({luc:%m/%Y})"
+    ma = chuan_hoa_ma(ma)
+    bang = bang_cong(doc_luot(log_path), f"{luc:%Y-%m}", ma)
+    ten = bang[0][2] if bang else doc_nhan_vien(nv_path).get(ma, {}).get("ten", ma)
+    if not bang:
+        return f"{ten_thang} **{ten}** chưa có lượt chấm công nào."
+    _, _, ngay_cong, tong_gio, so_muon, so_som, _ = tong_hop(bang)[0]
+    tom_tat = (f"Cả tháng: {ngay_cong} ngày công, {tong_gio:g} giờ làm, "
+               f"đi muộn {so_muon} lần, về sớm {so_som} lần.")
+
+    def liet_ke(cot: int) -> str:
+        ngay = [f"{d[0][:5]} ({d[cot]} phút)" for d in bang if d[cot]]
+        them = f" và {len(ngay) - TOI_DA_LIET_KE} ngày khác" if len(ngay) > TOI_DA_LIET_KE else ""
+        return ", ".join(ngay[:TOI_DA_LIET_KE]) + them
+
+    for mau, so, cot, viec in ((_TK_MUON, so_muon, 6, "đi muộn"), (_TK_SOM, so_som, 7, "về sớm")):
+        if mau.search(text_khong_dau):
+            if not so:
+                return f"{ten_thang} **{ten}** không {viec} lần nào 👍 {tom_tat}"
+            tong_phut = sum(d[cot] for d in bang if d[cot])
+            return (f"{ten_thang} **{ten}** {viec} **{so} lần**, tổng {tong_phut} phút: {liet_ke(cot)}. "
+                    f"{tom_tat}")
+    return f"{ten_thang} **{ten}**: {tom_tat[len('Cả tháng: '):]}"

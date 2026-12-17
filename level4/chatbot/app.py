@@ -38,6 +38,7 @@ VI_DU = [
     "tôi muốn xin việc",
     "Thời tiết hôm nay thế nào?",
     "hôm nay tôi chấm công chưa?",
+    "tháng này tôi đi muộn mấy lần?",
 ]
 COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag", "tra_loi"]
 # Tên dễ đọc của từng chủ đề; tag mới chưa có ở đây thì hiện tag (bỏ dấu gạch dưới)
@@ -77,10 +78,17 @@ def lua_chon_chu_de() -> list[tuple[str, str]]:
 
 # ---- Tab Chat ----
 
-def tra_cuu_cham_cong(nv_phien: dict | None) -> str:
-    """Trả lời "hôm nay tôi chấm công chưa" theo nhân viên phiên này vừa xác thực ở tab Chấm công."""
+def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
+    """Câu hỏi chấm công của chính mình ("hôm nay tôi chấm công chưa", "tháng này tôi đi muộn mấy lần")
+    -> trả lời theo nhân viên phiên này vừa xác thực ở tab Chấm công. Câu khác -> None (để model trả lời).
+    """
+    thong_ke = cc.la_cau_thong_ke(khong_dau)
+    if not thong_ke and not cc.la_cau_tra_cuu(khong_dau):
+        return None
     if not nv_phien or time.monotonic() - nv_phien["luc"] > cc.NHO_PHIEN_GIAY:
         return cc.CHUA_BIET_AI
+    if thong_ke:
+        return cc.thong_ke_thang(nv_phien["ma"], khong_dau)
     return cc.trang_thai_hom_nay(nv_phien["ma"])
 
 
@@ -93,10 +101,7 @@ def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
         return "", lich_su, ctx, gr.update(), gr.update()
-    if cc.la_cau_tra_cuu(normalize_no_accents(tin_nhan)):
-        cau_tra_loi = tra_cuu_cham_cong(nv_phien)
-    else:
-        cau_tra_loi = BOT.reply(tin_nhan, ctx)
+    cau_tra_loi = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien) or BOT.reply(tin_nhan, ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},

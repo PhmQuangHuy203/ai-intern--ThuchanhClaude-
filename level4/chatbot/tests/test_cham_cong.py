@@ -208,3 +208,60 @@ def test_cham_nhan_dien_tra_ve_nhan_vien_ca_khi_bi_tu_choi(duong_dan):
     assert cc.cham_nhan_dien("NV001", "9999", "vao", nv, log, _luc(14, 8))[0] is None
     nv_dung, ok, _ = cc.cham_nhan_dien("NV001", "1234", "ra", nv, log, _luc(14, 8))  # chưa vào ca
     assert nv_dung["ma"] == "NV001" and not ok
+
+
+# ---- hỏi trong chat: "tháng này tôi đi muộn mấy lần?" ----
+@pytest.mark.parametrize("cau", [
+    "tháng này tôi đi muộn mấy lần", "Tháng này mình đi trễ bao nhiêu lần?", "thang nay toi di muon may lan",
+    "em về sớm mấy lần rồi", "tháng trước tôi đi muộn mấy lần", "tháng này tôi được bao nhiêu ngày công",
+    "tháng này tôi làm bao nhiêu giờ", "tôi đến muộn bn lần",
+])
+def test_nhan_ra_cau_thong_ke(cau):
+    assert cc.la_cau_thong_ke(normalize_no_accents(cau))
+
+
+@pytest.mark.parametrize("cau", [
+    "Đi muộn mấy lần thì bị phạt?", "tháng này đi muộn 3 lần có bị trừ lương không",
+    "đi muộn bao nhiêu phút thì sao", "tôi muốn hỏi bao nhiêu ngày phép",  # "muốn" không phải "muộn"
+    "giờ làm việc của tôi là mấy giờ", "hôm nay tôi chấm công chưa",
+])
+def test_khong_nham_cau_thong_ke(cau):
+    assert not cc.la_cau_thong_ke(normalize_no_accents(cau))
+
+
+def _du_lieu_thang(duong_dan):
+    _cham(duong_dan, "vao", _luc(14, 8, 40))   # muộn 10 phút
+    _cham(duong_dan, "ra", _luc(14, 17, 30))
+    _cham(duong_dan, "vao", _luc(15, 8, 20))
+    _cham(duong_dan, "ra", _luc(15, 17, 0))    # về sớm 30 phút
+    _cham(duong_dan, "vao", _luc(16, 8, 45))   # muộn 15 phút
+    _cham(duong_dan, "ra", _luc(16, 17, 30))
+
+
+def test_thong_ke_di_muon(duong_dan):
+    nv, log = duong_dan
+    _du_lieu_thang(duong_dan)
+    tb = cc.thong_ke_thang("nv001", "thang nay toi di muon may lan", log, _luc(17, 9), nv)
+    assert "Tháng này (12/2026)" in tb and "đi muộn **2 lần**, tổng 25 phút" in tb
+    assert "14/12 (10 phút), 16/12 (15 phút)" in tb and "3 ngày công" in tb
+
+
+def test_thong_ke_ve_som_va_tong_quat(duong_dan):
+    nv, log = duong_dan
+    _du_lieu_thang(duong_dan)
+    assert "về sớm **1 lần**, tổng 30 phút: 15/12 (30 phút)" in cc.thong_ke_thang(
+        "NV001", "em ve som may lan", log, _luc(17, 9), nv)
+    tb = cc.thong_ke_thang("NV001", "thang nay toi bao nhieu ngay cong", log, _luc(17, 9), nv)
+    assert "3 ngày công" in tb and "đi muộn 2 lần" in tb
+
+
+def test_thong_ke_khong_muon_lan_nao_va_thang_truoc(duong_dan):
+    nv, log = duong_dan
+    _cham(duong_dan, "vao", _luc(14, 8, 0))
+    assert "không đi muộn lần nào" in cc.thong_ke_thang("NV001", "toi di muon may lan", log, _luc(17, 9), nv)
+    # 17/01/2027 hỏi "tháng trước" -> tháng 12/2026
+    tb = cc.thong_ke_thang("NV001", "thang truoc toi di muon may lan", log,
+                           datetime(2027, 1, 17, 9, tzinfo=GIO_VN), nv)
+    assert "Tháng trước (12/2026)" in tb and "không đi muộn" in tb
+    assert "chưa có lượt chấm công" in cc.thong_ke_thang(
+        "NV001", "toi di muon may lan", log, datetime(2027, 1, 17, 9, tzinfo=GIO_VN), nv)
