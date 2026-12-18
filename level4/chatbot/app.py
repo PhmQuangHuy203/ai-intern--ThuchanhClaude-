@@ -6,8 +6,9 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 - Tab "Chat": hỏi đáp.
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
+- Tab "Xin nghỉ": nhân viên gửi đơn nghỉ phép / nghỉ không lương / xin đến muộn, xem và hủy đơn của mình.
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): train lại và nạp model mới, sửa câu trả lời đang có;
-  quản lý nhân viên chấm công, xem bảng công và xuất Excel.
+  quản lý nhân viên chấm công, xem bảng công và xuất Excel, duyệt / từ chối đơn xin nghỉ.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -23,6 +24,7 @@ import gradio as gr
 import cham_cong as cc
 import config
 import teach
+import xin_nghi as xn
 from bot import IntentBot
 from dataset import load_intents
 from preprocess import normalize_no_accents
@@ -195,6 +197,65 @@ def xem_lich_su(ma: str, pin: str, nv_phien):
     return tb, "", gr.update(value=bang, visible=bool(bang)), (_nho(ma) if ok else nv_phien)
 
 
+# ---- Tab Xin nghỉ ----
+# Giống tab Chấm công: mỗi lần bấm xong thì xóa ô PIN; nhập đúng PIN thì phiên nhớ mã nhân viên.
+
+def doi_loai_don(loai: str):
+    """Nghỉ phép / nghỉ không lương cần "Đến ngày"; xin đến muộn cần "Giờ đến dự kiến"."""
+    den_muon = loai == "den_muon"
+    return gr.update(visible=not den_muon), gr.update(visible=den_muon)
+
+
+def _bang_cua_toi(nv: dict | None):
+    """Sau khi gửi / hủy: hiện lại các đơn của người đó (không cần nhập PIN lần nữa)."""
+    if nv is None:
+        return gr.update()
+    ds = [d for d in xn.doc_don() if d["ma"] == nv["ma"]]
+    return gr.update(value=xn.bang_don(ds), visible=bool(ds))
+
+
+def gui_don(ma, pin, loai, tu_ngay, den_ngay, gio_den, ly_do, nv_phien):
+    nv, ok, tb = xn.gui_don(ma, pin, loai, tu_ngay, den_ngay, gio_den, ly_do)
+    # Gửi được thì xóa phần đơn vừa nhập để khỏi gửi trùng
+    xoa_o = "" if ok else gr.update()
+    return (tb, "", _bang_cua_toi(nv), (_nho(ma) if nv else nv_phien), xoa_o, xoa_o, xoa_o, xoa_o)
+
+
+def xem_don_cua_toi(ma, pin, nv_phien):
+    nv, tb, bang = xn.don_cua_toi(ma, pin)
+    return tb, "", gr.update(value=bang, visible=bool(bang)), (_nho(ma) if nv else nv_phien)
+
+
+def huy_don(ma, pin, id_don, nv_phien):
+    nv, ok, tb = xn.huy_don(ma, pin, id_don)
+    return tb, "", _bang_cua_toi(nv), (_nho(ma) if nv else nv_phien), ("" if ok else gr.update())
+
+
+# ---- Quản trị: đơn xin nghỉ ----
+
+def xem_don_qt(da_dang_nhap: bool, chi_cho_duyet: bool):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP
+    bang = xn.ds_quan_tri(chi_cho_duyet)
+    return bang, ("" if bang else ("Không có đơn nào đang chờ duyệt." if chi_cho_duyet else "Chưa có đơn nào."))
+
+
+def _xu_ly(da_dang_nhap: bool, chi_cho_duyet: bool, id_don, ghi_chu: str, chap_nhan: bool):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP, gr.update(), gr.update()
+    ok, tb = xn.xu_ly_don(id_don, chap_nhan, ghi_chu)
+    xoa_o = "" if ok else gr.update()
+    return xn.ds_quan_tri(chi_cho_duyet), tb, xoa_o, xoa_o
+
+
+def duyet_don(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu):
+    return _xu_ly(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu, True)
+
+
+def tu_choi_don(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu):
+    return _xu_ly(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu, False)
+
+
 # ---- Quản trị: nhân viên và bảng công ----
 
 def ds_nhan_vien(da_dang_nhap: bool):
@@ -244,56 +305,142 @@ def xuat_bang_cong(da_dang_nhap: bool, thang: str, ma: str):
 
 
 # ---- Giao diện ----
-# Màu chủ đạo xanh ngọc; khung chat dạng thẻ bo tròn ở giữa màn hình, giống một cửa sổ chat hỗ trợ.
-MAU = "#1fb5d3"
+# Phong cách sáng, thoáng: nền xám xanh rất nhạt, các thẻ trắng viền mảnh + bóng nhẹ, đầu thẻ chuyển màu
+# xanh ngọc -> xanh dương. Mọi tab dùng chung kiểu thẻ (.the), khung chat hẹp như cửa sổ hỗ trợ.
+MAU = "#14a9c7"        # màu chủ đạo (xanh ngọc)
+MAU_2 = "#3b82f6"      # màu thứ hai của dải chuyển màu
+CHU = "#1f2d3a"        # chữ chính
+CHU_PHU = "#6b7c8a"    # chữ phụ
+VIEN = "#e4ebf0"       # viền mảnh
+DAI_MAU = f"linear-gradient(135deg, {MAU} 0%, {MAU_2} 100%)"
 CSS = f"""
-.gradio-container {{ max-width: 1000px !important; margin: 0 auto !important; }}
-body, .gradio-container {{ background: #eef3f6 !important; }}
+.gradio-container {{ max-width: 1040px !important; margin: 0 auto !important; padding-top: 8px !important; }}
+html, body, gradio-app {{ background: radial-gradient(1400px 520px at 50% -160px, #dcf1f7 0%, #f3f6f9 62%) no-repeat, #f3f6f9 !important;
+                          min-height: 100%;
+                          color: {CHU}; }}
+.gradio-container, .main {{ background: transparent !important; }}
+footer {{ opacity: .55; }}
+.gradio-container main, .gradio-container .wrap, .gradio-container .contain, .gradio-container .tabs {{ width: 100% !important; }}
+.tabitem > .column {{ width: 100% !important; flex: 1 1 auto !important; }}
 
-/* Thẻ chat */
-#the-chat {{ max-width: 520px; margin: 12px auto 0; background: #fff; border-radius: 26px; overflow: hidden;
-            box-shadow: 0 14px 40px rgba(20, 60, 80, .14); gap: 0 !important; padding: 0 !important;
-            border: none !important; }}
-#dau-chat {{ background: {MAU}; color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }}
-#dau-chat img {{ width: 42px; height: 42px; border-radius: 50%; background: #fff; padding: 2px; }}
-#dau-chat .ten {{ font-weight: 700; letter-spacing: .06em; font-size: 15px; }}
-#dau-chat .trang-thai {{ font-size: 12px; opacity: .95; }}
-#dau-chat .cham {{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #7dffa8;
-                  margin-right: 5px; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }}
+/* Thanh thương hiệu */
+#thuong-hieu {{ display: flex; align-items: center; justify-content: center; gap: 12px; padding: 18px 0 6px; }}
+#thuong-hieu img {{ width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 4px;
+                    box-shadow: 0 4px 14px rgba(20, 120, 160, .18); }}
+#thuong-hieu .ten {{ font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: {CHU}; line-height: 1.2; }}
+#thuong-hieu .phu {{ font-size: 13px; color: {CHU_PHU}; }}
 
-/* Bong bóng tin nhắn: bot xanh bên trái, người dùng nhạt bên phải */
-#khung-chat {{ background: #fff !important; border: none !important; }}
-#khung-chat .message.bot {{ background: {MAU} !important; border: none !important; color: #fff !important;
-                           border-radius: 18px 18px 18px 4px !important; text-align: left !important; }}
-#khung-chat .message.bot * {{ color: #fff !important; }}
-#khung-chat .message.user {{ background: #eaf6f9 !important; border: none !important; color: #23323f !important;
-                            border-radius: 18px 18px 4px 18px !important; }}
-#khung-chat .message.user * {{ color: #23323f !important; }}
+/* Thanh tab dạng viên thuốc, căn giữa */
+.tab-wrapper {{ justify-content: center !important; border: none !important; margin: 6px 0 4px !important; }}
+.tab-container {{ background: #e9eff3 !important; padding: 4px !important; border-radius: 999px !important;
+                  gap: 2px !important; border: none !important; width: auto !important; }}
+.tab-container::after {{ display: none !important; }}
+.tab-container button[role="tab"] {{ border: none !important; border-radius: 999px !important; padding: 7px 18px !important;
+                  color: {CHU_PHU} !important; font-weight: 500 !important; background: transparent !important;
+                  transition: all .15s ease; }}
+.tab-container button[role="tab"]:hover {{ color: {CHU} !important; }}
+.tab-container button[role="tab"].selected, .tab-container button[role="tab"][aria-selected="true"] {{
+                  background: #fff !important; color: {MAU} !important; font-weight: 600 !important;
+                  box-shadow: 0 2px 8px rgba(20, 60, 80, .10) !important; }}
+.tab-container button[role="tab"].selected::after {{ display: none !important; }}
+.tabitem {{ border: none !important; background: transparent !important; padding: 8px 0 24px !important; }}
+
+/* Thẻ dùng chung */
+.the {{ background: #fff !important; border: 1px solid {VIEN} !important; border-radius: 22px !important;
+        box-shadow: 0 1px 2px rgba(20, 60, 80, .04), 0 12px 32px rgba(20, 60, 80, .07) !important;
+        overflow: hidden; padding: 0 0 20px !important; gap: 14px !important; margin: 10px auto 0 !important; }}
+.the > *:not(.khoi-dau):not(#khung-chat):not(#thanh-nhap):not(#goi-y):not(#chan-chat) {{
+        margin-left: 20px !important; margin-right: 20px !important; width: auto !important; }}
+.khoi-dau {{ padding: 0 !important; margin: 0 !important; border: none !important; }}
+.khoi-dau > div, .khoi-dau .prose {{ padding: 0 !important; margin: 0 !important; max-width: none !important; }}
+.the-hep {{ max-width: 540px !important; width: 100% !important; }}
+.the-rong {{ max-width: 960px !important; width: 100% !important; }}
+#the-chat {{ padding-bottom: 0 !important; gap: 0 !important; }}
+
+/* Đầu thẻ */
+.khoi-dau .dau-the {{ background: {DAI_MAU} !important; color: #fff; padding: 18px 22px !important; display: flex;
+             align-items: center; gap: 14px; }}
+.dau-the .ten, .dau-the .phu {{ color: #fff !important; margin: 0 !important; }}
+.dau-the img {{ width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.95); padding: 3px; }}
+.dau-the .ten {{ font-weight: 650; font-size: 16px; letter-spacing: .01em; }}
+.dau-the .phu {{ font-size: 12.5px; opacity: .9; margin-top: 1px; }}
+.dau-the .cham {{ display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #86efac;
+                  margin-right: 6px; box-shadow: 0 0 0 3px rgba(134, 239, 172, .25); vertical-align: 1px; }}
+
+/* Ô nhập: bỏ khối nền xám Gradio vẽ quanh nhóm ô */
+.the .form {{ background: transparent !important; border: none !important; box-shadow: none !important; gap: 12px !important; }}
+.the .block {{ background: transparent !important; padding: 0 !important; }}
+
+/* Tiêu đề nhóm trong thẻ */
+.muc {{ font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: #9aa9b5;
+        margin: 6px 0 -4px; }}
+.ghi-chu, .ghi-chu p {{ font-size: 13px !important; color: {CHU_PHU} !important; }}
+
+/* Bong bóng tin nhắn: bot nền sáng bên trái, người dùng màu chủ đạo bên phải */
+#khung-chat {{ background: #fff !important; border: none !important; padding: 6px 8px 0 !important; }}
+#khung-chat .message.bot {{ background: #f2f6f9 !important; border: none !important; color: {CHU} !important;
+                           border-radius: 18px 18px 18px 6px !important; text-align: left !important;
+                           box-shadow: none !important; }}
+#khung-chat .message.bot * {{ color: {CHU} !important; }}
+#khung-chat .message.user {{ background: {DAI_MAU} !important; border: none !important; color: #fff !important;
+                            border-radius: 18px 18px 6px 18px !important; box-shadow: 0 4px 12px rgba(20,140,190,.18) !important; }}
+#khung-chat .message.user * {{ color: #fff !important; }}
 #khung-chat .avatar-container img {{ border-radius: 50%; }}
+#khung-chat .message .prose, #khung-chat .message p {{ font-size: 15px !important; line-height: 1.55 !important; }}
+#khung-chat .message-buttons, #khung-chat .icon-button-wrapper {{ opacity: .5; }}
 
 /* Thanh nhập */
-#thanh-nhap {{ border-top: 1px solid #e6edf1; padding: 10px 14px !important; align-items: center !important;
-              gap: 8px !important; background: #fff; }}
-#o-nhap textarea {{ border-radius: 999px !important; background: #f3f7f9 !important; border: none !important;
-                   padding: 10px 16px !important; color: #23323f !important; }}
+#thanh-nhap {{ border-top: 1px solid {VIEN}; padding: 12px 16px !important; align-items: center !important;
+              gap: 10px !important; background: #fff; }}
+#o-nhap textarea {{ border-radius: 999px !important; background: #f3f6f9 !important; border: 1px solid transparent !important;
+                   padding: 11px 18px !important; color: {CHU} !important; box-shadow: none !important; }}
+#o-nhap textarea:focus {{ border-color: {MAU} !important; background: #fff !important; }}
 #nut-gui {{ min-width: 44px !important; max-width: 44px !important; height: 44px; border-radius: 50% !important;
-           background: {MAU} !important; color: #fff !important; font-size: 18px; padding: 0 !important; }}
+           background: {DAI_MAU} !important; color: #fff !important; font-size: 17px; padding: 0 !important;
+           border: none !important; box-shadow: 0 4px 12px rgba(20,140,190,.25) !important; }}
 
-/* Gợi ý và chân thẻ */
-#goi-y {{ padding: 4px 14px 0 !important; background: #fff; }}
-#goi-y button {{ border-radius: 999px !important; font-size: 13px !important; }}
-#chan-chat {{ padding: 6px 16px 12px !important; align-items: center !important; background: #fff;
+/* Gợi ý và chân thẻ chat */
+#goi-y {{ padding: 2px 16px 0 !important; background: #fff; }}
+#goi-y .label, #goi-y label span {{ font-size: 12px !important; color: #9aa9b5 !important; }}
+#goi-y button {{ border-radius: 999px !important; font-size: 12.5px !important; background: #fff !important;
+                border: 1px solid {VIEN} !important; color: {CHU} !important; padding: 5px 12px !important; }}
+#goi-y button:hover {{ border-color: {MAU} !important; color: {MAU} !important; }}
+#chan-chat {{ padding: 8px 18px 14px !important; align-items: center !important; background: #fff;
              justify-content: space-between; }}
-#chan-chat .prose, #chan-chat p {{ font-size: 11px !important; color: #8a99a6 !important; margin: 0; }}
-#nut-xoa {{ max-width: 150px; font-size: 12px !important; background: transparent !important;
-           color: #6b7c8a !important; border: 1px solid #dbe4ea !important; border-radius: 999px !important; }}
+#chan-chat .prose, #chan-chat p {{ font-size: 11px !important; color: #9aa9b5 !important; margin: 0; }}
+#nut-xoa {{ max-width: 150px; font-size: 12px !important; background: transparent !important; box-shadow: none !important;
+           color: {CHU_PHU} !important; border: 1px solid {VIEN} !important; border-radius: 999px !important; }}
 
-/* Chấm công: thẻ cùng bề rộng với khung chat */
-#the-cham-cong {{ max-width: 520px; margin: 12px auto 0; background: #fff; border-radius: 26px; overflow: hidden;
-                 box-shadow: 0 14px 40px rgba(20, 60, 80, .14); padding: 0 0 16px !important; border: none !important; }}
-#the-cham-cong > div:not(#dau-chat) {{ padding-left: 18px; padding-right: 18px; }}
-#nut-vao {{ background: #22b573 !important; color: #fff !important; }}
-#nut-ra {{ background: #f06b5b !important; color: #fff !important; }}
+/* Nút */
+button.lg, button.md {{ font-weight: 600 !important; }}
+#nut-vao, #nut-ra {{ height: 52px; font-size: 15px !important; border: none !important; color: #fff !important; }}
+#nut-vao {{ background: linear-gradient(135deg, #22c55e, #16a34a) !important; box-shadow: 0 6px 16px rgba(22,163,74,.22) !important; }}
+#nut-ra {{ background: linear-gradient(135deg, #fb7185, #ef4444) !important; box-shadow: 0 6px 16px rgba(239,68,68,.20) !important; }}
+
+/* Loại đơn: các viên chọn */
+#loai-don {{ border: none !important; background: transparent !important; padding-top: 0 !important; }}
+#loai-don .wrap {{ gap: 8px !important; }}
+#loai-don label {{ border-radius: 999px !important; padding: 8px 16px !important; }}
+#loai-don input[type="radio"] {{ display: none; }}
+
+/* Hàng có nút đặt cạnh ô nhập: căn đáy */
+.hang-day {{ align-items: flex-end !important; }}
+
+/* Accordion trong tab Quản trị */
+.the .block:has(> button.label-wrap) {{ border: 1px solid {VIEN} !important; border-radius: 16px !important;
+        background: #fbfcfd !important; padding: 2px 16px !important; }}
+.the .block:has(> button.label-wrap.open) {{ background: #fff !important; padding-bottom: 14px !important; }}
+.the button.label-wrap {{ font-weight: 600 !important; padding: 12px 0 !important; color: {CHU} !important; }}
+
+/* Bảng */
+.the table {{ font-size: 13px; }}
+.the thead th {{ background: #f3f7fa !important; color: {CHU_PHU} !important; font-weight: 600 !important; }}
+
+@media (max-width: 600px) {{
+  #chan-chat {{ flex-wrap: wrap; gap: 6px !important; }}
+  .the {{ border-radius: 18px !important; }}
+  .tab-container button[role="tab"] {{ padding: 7px 12px !important; }}
+}}
 """
 # Ép giao diện sáng để khớp màu thiết kế (trình duyệt đang chế độ tối thì Gradio tự chuyển sang tối)
 EP_GIAO_DIEN_SANG = """
@@ -305,36 +452,68 @@ EP_GIAO_DIEN_SANG = """
   }
 }
 """
-DAU_CHAT = """
-<div id="dau-chat">
-  <img src="/gradio_api/file={bot}" alt="bot">
-  <div>
-    <div class="ten">TRỢ LÝ NỘI BỘ</div>
-    <div class="trang-thai"><span class="cham"></span>Online · trả lời ngay</div>
-  </div>
+ANH_BOT = f"/gradio_api/file={ASSETS / 'bot.svg'}"
+THUONG_HIEU = f"""
+<div id="thuong-hieu">
+  <img src="{ANH_BOT}" alt="">
+  <div><div class="ten">Trợ lý nội bộ</div><div class="phu">Hỏi đáp · Chấm công · Xin nghỉ</div></div>
 </div>
-""".format(bot=ASSETS / "bot.svg")
-DAU_CHAM_CONG = """
-<div id="dau-chat">
-  <img src="/gradio_api/file={bot}" alt="bot">
-  <div>
-    <div class="ten">CHẤM CÔNG</div>
-    <div class="trang-thai">Giờ chuẩn 8:30 – 17:30 · nghỉ trưa 12:00 – 13:00</div>
-  </div>
-</div>
-""".format(bot=ASSETS / "bot.svg")
+"""
 
-theme = gr.themes.Soft(primary_hue="cyan", radius_size="lg",
-                       font=["Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"])
+
+def dau_the(ten: str, phu: str) -> str:
+    """Phần đầu (dải màu) của một thẻ."""
+    return (f'<div class="dau-the"><img src="{ANH_BOT}" alt="">'
+            f'<div><div class="ten">{ten}</div><div class="phu">{phu}</div></div></div>')
+
+
+def muc(ten: str) -> gr.HTML:
+    """Tiêu đề nhỏ cho một nhóm trong thẻ."""
+    return gr.HTML(f'<div class="muc">{ten}</div>', padding=False)
+
+
+DAU_CHAT = dau_the("Trợ lý nội bộ", '<span class="cham"></span>Đang trực tuyến · trả lời ngay')
+DAU_CHAM_CONG = dau_the("Chấm công", f"Giờ chuẩn {config.GIO_VAO_CA:%H:%M} – {config.GIO_TAN_CA:%H:%M} · "
+                                     f"nghỉ trưa {config.NGHI_TRUA[0]:%H:%M} – {config.NGHI_TRUA[1]:%H:%M}")
+DAU_XIN_NGHI = dau_the("Xin nghỉ", f"{config.NGAY_PHEP_NAM} ngày phép mỗi năm · "
+                                   f"nghỉ phép báo trước {config.BAO_TRUOC_NGAY} ngày làm việc")
+DAU_QUAN_TRI = dau_the("Quản trị", "Model, câu trả lời, nhân viên, bảng công và đơn xin nghỉ")
+
+theme = gr.themes.Soft(
+    primary_hue="cyan", neutral_hue="slate", radius_size="lg",
+    font=["Segoe UI", "Inter", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+).set(
+    body_text_color=CHU,
+    block_border_width="0px", block_shadow="none", block_background_fill="transparent",
+    block_label_text_color=CHU_PHU, block_label_text_weight="500", block_title_text_color=CHU_PHU,
+    block_label_background_fill="transparent", block_title_background_fill="transparent",
+    block_title_padding="0 0 2px", block_label_padding="0 0 2px", block_label_border_width="0px",
+    block_title_text_weight="500",
+    input_background_fill="#f5f8fa", input_background_fill_focus="#ffffff",
+    input_border_color=VIEN, input_border_color_focus=MAU, input_shadow="none", input_shadow_focus=f"0 0 0 3px {MAU}22",
+    button_primary_background_fill=DAI_MAU, button_primary_background_fill_hover=DAI_MAU,
+    button_primary_text_color="#ffffff", button_primary_border_color="transparent",
+    button_primary_shadow="0 6px 16px rgba(20, 140, 190, .22)",
+    button_secondary_background_fill="#ffffff", button_secondary_background_fill_hover="#f3f7fa",
+    button_secondary_text_color=CHU, button_secondary_border_color=VIEN,
+    button_cancel_background_fill="#fff1f2", button_cancel_background_fill_hover="#ffe4e6",
+    button_cancel_text_color="#e11d48", button_cancel_border_color="#fecdd3",
+    checkbox_label_background_fill="#ffffff", checkbox_label_background_fill_hover="#f3f7fa",
+    checkbox_label_background_fill_selected=f"{MAU}14", checkbox_label_border_color=VIEN,
+    checkbox_label_border_color_selected=MAU, checkbox_label_text_color_selected=MAU,
+    checkbox_label_border_width="1px", checkbox_label_shadow="none",
+)
 
 with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DIEN_SANG) as demo:
     ctx = gr.State({})  # ngữ cảnh riêng từng phiên (last_intent)
     da_dang_nhap = gr.State(False)  # đăng nhập Quản trị, riêng từng phiên
-    nv_phien = gr.State(None)  # nhân viên vừa nhập đúng mã + PIN ở tab Chấm công (để hỏi trong Chat)
+    nv_phien = gr.State(None)  # nhân viên vừa nhập đúng mã + PIN ở tab Chấm công / Xin nghỉ (để hỏi trong Chat)
+
+    gr.HTML(THUONG_HIEU)
 
     with gr.Tab("💬 Chat"):
-        with gr.Column(elem_id="the-chat"):
-            gr.HTML(DAU_CHAT)
+        with gr.Column(elem_id="the-chat", elem_classes=["the", "the-hep"]):
+            gr.HTML(DAU_CHAT, elem_classes=["khoi-dau"], padding=False)
             chat = gr.Chatbot(
                 value=loi_chao(), type="messages", height=440, show_label=False, container=False,
                 elem_id="khung-chat", layout="bubble",
@@ -348,69 +527,115 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                 gr.Examples(VI_DU, inputs=o_nhap, label="Gợi ý câu hỏi")
             with gr.Row(elem_id="chan-chat"):
                 o_model = gr.Markdown(thong_tin_model())
-                nut_xoa = gr.Button("🗑 Xóa hội thoại", size="sm", scale=0, elem_id="nut-xoa")
+                nut_xoa = gr.Button("Xóa hội thoại", size="sm", scale=0, elem_id="nut-xoa")
 
     with gr.Tab("🕘 Chấm công"):
-        with gr.Column(elem_id="the-cham-cong"):
-            gr.HTML(DAU_CHAM_CONG)
+        with gr.Column(elem_id="the-cham-cong", elem_classes=["the", "the-hep"]):
+            gr.HTML(DAU_CHAM_CONG, elem_classes=["khoi-dau"], padding=False)
+            muc("Nhân viên")
             with gr.Row():
                 cc_ma = gr.Textbox(label="Mã nhân viên", placeholder="VD: NV001")
                 cc_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số", max_length=6)
             with gr.Row():
-                nut_vao = gr.Button("🟢 Vào ca", elem_id="nut-vao")
-                nut_ra = gr.Button("🔴 Tan ca", elem_id="nut-ra")
+                nut_vao = gr.Button("Vào ca", elem_id="nut-vao")
+                nut_ra = gr.Button("Tan ca", elem_id="nut-ra")
             nut_ls = gr.Button("📅 Xem bảng công tháng này", variant="secondary")
             cc_kq = gr.Markdown()
             cc_bang = gr.Dataframe(headers=cc.COT_BANG, interactive=False, visible=False, wrap=True)
 
+    with gr.Tab("📝 Xin nghỉ"):
+        with gr.Column(elem_id="the-xin-nghi", elem_classes=["the", "the-hep"]):
+            gr.HTML(DAU_XIN_NGHI, elem_classes=["khoi-dau"], padding=False)
+            muc("Nhân viên")
+            with gr.Row():
+                xn_ma = gr.Textbox(label="Mã nhân viên", placeholder="VD: NV001")
+                xn_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số", max_length=6)
+            muc("Nội dung đơn")
+            xn_loai = gr.Radio([(ten, ma) for ma, ten in xn.LOAI.items()], value="nghi_phep", show_label=False,
+                               container=False, elem_id="loai-don")
+            with gr.Row():
+                xn_tu = gr.Textbox(label="Ngày", placeholder="VD: 24/12/2026")
+                xn_den = gr.Textbox(label="Đến ngày", placeholder="Trống nếu nghỉ 1 ngày")
+                xn_gio = gr.Textbox(label="Giờ đến dự kiến", placeholder="VD: 9:30", visible=False)
+            xn_ly_do = gr.Textbox(label="Lý do", lines=2, max_length=xn.MAX_LY_DO, placeholder="Ngắn gọn, VD: về quê")
+            nut_gui_don = gr.Button("Gửi đơn", variant="primary")
+            muc("Đơn đã gửi")
+            nut_don_toi = gr.Button("📋 Xem đơn của tôi và số ngày phép còn lại", variant="secondary")
+            with gr.Row(elem_classes=["hang-day"]):
+                xn_id_huy = gr.Textbox(label="Hủy đơn đang chờ duyệt", placeholder="Mã đơn, VD: 3", scale=3)
+                nut_huy_don = gr.Button("Hủy đơn", variant="stop", scale=1, min_width=110)
+            xn_kq = gr.Markdown()
+            xn_bang = gr.Dataframe(headers=xn.COT_DON, interactive=False, visible=False, wrap=True)
+
     with gr.Tab("⚙️ Quản trị"):
-        with gr.Row():
-            o_mat_khau = gr.Textbox(label="Mật khẩu quản trị", type="password", scale=4)
-            nut_dang_nhap = gr.Button("Đăng nhập", scale=1)
-        qt_kq = gr.Markdown()
-        with gr.Column(visible=False) as khu_qt:
-            gr.Markdown("Train lại mất khoảng 1 phút. Trong lúc train, bot vẫn trả lời bằng model cũ.")
-            nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
-            log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
+        with gr.Column(elem_id="the-quan-tri", elem_classes=["the", "the-rong"]):
+            gr.HTML(DAU_QUAN_TRI, elem_classes=["khoi-dau"], padding=False)
+            with gr.Row(elem_classes=["hang-day"]):
+                o_mat_khau = gr.Textbox(label="Mật khẩu quản trị", type="password", scale=4)
+                nut_dang_nhap = gr.Button("Đăng nhập", variant="primary", scale=1)
+            qt_kq = gr.Markdown()
+            with gr.Column(visible=False) as khu_qt:
+                with gr.Accordion("🤖 Model", open=False):
+                    gr.Markdown("Train lại mất khoảng 1 phút. Trong lúc train, bot vẫn trả lời bằng model cũ.",
+                                elem_classes=["ghi-chu"])
+                    nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
+                    log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
 
-            with gr.Accordion("✏️ Sửa câu trả lời", open=False):
-                gr.Markdown("Chọn chủ đề, chọn câu trả lời, sửa rồi bấm Lưu. Bot dùng câu mới ngay, không cần train lại. "
-                            "Có thể dùng `{gio}`, `{thu}`, `{ngay}` để bot tự điền giờ, thứ, ngày hiện tại.")
-                sua_tag = gr.Dropdown(label="Chủ đề", choices=_ds_chu_de(), value=None)
-                # allow_custom_value: app khởi động lại thì máy chủ quên danh sách đã nạp; không có cờ này Gradio
-                # báo lỗi "not in the list of choices" thay vì CHUA_DANG_NHAP. Giá trị lạ bị teach.sua_cau_tra_loi từ chối.
-                sua_muc = gr.Dropdown(label="Câu trả lời cần sửa", choices=[], value=None, allow_custom_value=True)
-                sua_noi_dung = gr.Textbox(label="Nội dung", lines=4, max_length=teach.MAX_TRA_LOI)
-                sua_cu = gr.State("")  # nội dung lúc mở ra sửa
-                nut_luu_tl = gr.Button("Lưu câu trả lời", variant="primary")
-                sua_kq = gr.Markdown()
+                with gr.Accordion("✏️ Sửa câu trả lời", open=False):
+                    gr.Markdown("Chọn chủ đề, chọn câu trả lời, sửa rồi bấm Lưu. Bot dùng câu mới ngay, không cần "
+                                "train lại. Có thể dùng `{gio}`, `{thu}`, `{ngay}` để bot tự điền giờ, thứ, ngày hiện tại.",
+                                elem_classes=["ghi-chu"])
+                    with gr.Row():
+                        sua_tag = gr.Dropdown(label="Chủ đề", choices=_ds_chu_de(), value=None)
+                        # allow_custom_value: app khởi động lại thì máy chủ quên danh sách đã nạp; không có cờ này
+                        # Gradio báo lỗi "not in the list of choices" thay vì CHUA_DANG_NHAP.
+                        # Giá trị lạ bị teach.sua_cau_tra_loi từ chối.
+                        sua_muc = gr.Dropdown(label="Câu trả lời cần sửa", choices=[], value=None,
+                                              allow_custom_value=True)
+                    sua_noi_dung = gr.Textbox(label="Nội dung", lines=4, max_length=teach.MAX_TRA_LOI)
+                    sua_cu = gr.State("")  # nội dung lúc mở ra sửa
+                    nut_luu_tl = gr.Button("Lưu câu trả lời", variant="primary")
+                    sua_kq = gr.Markdown()
 
-            with gr.Accordion("👥 Nhân viên chấm công", open=False):
-                gr.Markdown("Thêm mới cần đủ mã, họ tên, PIN. Sửa nhân viên cũ: nhập mã + tên mới; "
-                            "để trống PIN nếu giữ PIN cũ. PIN được băm trước khi lưu.")
-                bang_nv = gr.Dataframe(headers=cc.COT_NHAN_VIEN, interactive=False, label="Danh sách nhân viên")
-                with gr.Row():
-                    nv_ma = gr.Textbox(label="Mã NV", placeholder="NV001")
-                    nv_ten = gr.Textbox(label="Họ tên")
-                    nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password", max_length=6,
-                                        placeholder="4–6 chữ số")
-                with gr.Row():
-                    nut_luu_nv = gr.Button("Lưu nhân viên", variant="primary")
-                    nut_xoa_nv = gr.Button("Xóa nhân viên (theo mã)", variant="stop")
-                nv_kq = gr.Markdown()
+                with gr.Accordion("👥 Nhân viên chấm công", open=False):
+                    gr.Markdown("Thêm mới cần đủ mã, họ tên, PIN. Sửa nhân viên cũ: nhập mã + tên mới; "
+                                "để trống PIN nếu giữ PIN cũ. PIN được băm trước khi lưu.", elem_classes=["ghi-chu"])
+                    bang_nv = gr.Dataframe(headers=cc.COT_NHAN_VIEN, interactive=False, label="Danh sách nhân viên")
+                    with gr.Row():
+                        nv_ma = gr.Textbox(label="Mã NV", placeholder="NV001")
+                        nv_ten = gr.Textbox(label="Họ tên")
+                        nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password", max_length=6,
+                                            placeholder="4–6 chữ số")
+                    with gr.Row():
+                        nut_luu_nv = gr.Button("Lưu nhân viên", variant="primary")
+                        nut_xoa_nv = gr.Button("Xóa nhân viên (theo mã)", variant="stop")
+                    nv_kq = gr.Markdown()
 
-            with gr.Accordion("📊 Bảng chấm công", open=False):
-                with gr.Row():
-                    bc_thang = gr.Textbox(label="Tháng (YYYY-MM)", value=cc.thang_nay)
-                    bc_ma = gr.Textbox(label="Mã NV (để trống: tất cả)")
-                with gr.Row():
-                    nut_xem_bc = gr.Button("Xem bảng công")
-                    nut_xuat_bc = gr.Button("Xuất Excel", variant="primary")
-                bc_kq = gr.Markdown()
-                bc_tong = gr.Dataframe(headers=cc.COT_TONG_HOP, interactive=False, label="Tổng hợp theo nhân viên")
-                bc_chi_tiet = gr.Dataframe(headers=cc.COT_BANG, interactive=False, label="Chi tiết theo ngày",
-                                           wrap=True)
-                bc_file = gr.File(label="File Excel", visible=False)
+                with gr.Accordion("📊 Bảng chấm công", open=False):
+                    with gr.Row():
+                        bc_thang = gr.Textbox(label="Tháng (YYYY-MM)", value=cc.thang_nay)
+                        bc_ma = gr.Textbox(label="Mã NV (để trống: tất cả)")
+                    with gr.Row():
+                        nut_xem_bc = gr.Button("Xem bảng công", variant="secondary")
+                        nut_xuat_bc = gr.Button("Xuất Excel", variant="primary")
+                    bc_kq = gr.Markdown()
+                    bc_tong = gr.Dataframe(headers=cc.COT_TONG_HOP, interactive=False, label="Tổng hợp theo nhân viên")
+                    bc_chi_tiet = gr.Dataframe(headers=cc.COT_BANG, interactive=False, label="Chi tiết theo ngày",
+                                               wrap=True)
+                    bc_file = gr.File(label="File Excel", visible=False)
+
+                with gr.Accordion("📝 Đơn xin nghỉ", open=False):
+                    with gr.Row(elem_classes=["hang-day"]):
+                        dn_chi_cho = gr.Checkbox(label="Chỉ hiện đơn chờ duyệt", value=True)
+                        nut_xem_dn = gr.Button("Xem đơn", variant="secondary")
+                    dn_bang = gr.Dataframe(headers=xn.COT_DON, interactive=False, wrap=True, label="Đơn xin nghỉ")
+                    with gr.Row():
+                        dn_id = gr.Textbox(label="Mã đơn", placeholder="VD: 3", scale=1)
+                        dn_ghi_chu = gr.Textbox(label="Ghi chú (không bắt buộc)", scale=3)
+                    with gr.Row():
+                        nut_duyet_dn = gr.Button("Duyệt", variant="primary")
+                        nut_tu_choi_dn = gr.Button("Từ chối", variant="stop")
+                    dn_kq = gr.Markdown()
 
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
@@ -426,6 +651,14 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_vao.click(cham_vao, cc_vao, cc_ra)
     nut_ra.click(cham_ra, cc_vao, cc_ra)
     nut_ls.click(xem_lich_su, cc_vao, cc_ra)
+
+    # Xin nghỉ
+    xn_loai.change(doi_loai_don, xn_loai, [xn_den, xn_gio])
+    nut_gui_don.click(gui_don, [xn_ma, xn_pin, xn_loai, xn_tu, xn_den, xn_gio, xn_ly_do, nv_phien],
+                      [xn_kq, xn_pin, xn_bang, nv_phien, xn_tu, xn_den, xn_gio, xn_ly_do])
+    nut_don_toi.click(xem_don_cua_toi, [xn_ma, xn_pin, nv_phien], [xn_kq, xn_pin, xn_bang, nv_phien])
+    nut_huy_don.click(huy_don, [xn_ma, xn_pin, xn_id_huy, nv_phien],
+                      [xn_kq, xn_pin, xn_bang, nv_phien, xn_id_huy])
 
     # Quản trị
     dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt]
@@ -444,6 +677,11 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_xem_bc.click(xem_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_xuat_bc.click(xuat_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_train.click(train_lai, da_dang_nhap, [log_train, o_model])
+    dn_ra = [dn_bang, dn_kq, dn_id, dn_ghi_chu]
+    nut_xem_dn.click(xem_don_qt, [da_dang_nhap, dn_chi_cho], [dn_bang, dn_kq])
+    dn_chi_cho.input(xem_don_qt, [da_dang_nhap, dn_chi_cho], [dn_bang, dn_kq])
+    nut_duyet_dn.click(duyet_don, [da_dang_nhap, dn_chi_cho, dn_id, dn_ghi_chu], dn_ra)
+    nut_tu_choi_dn.click(tu_choi_don, [da_dang_nhap, dn_chi_cho, dn_id, dn_ghi_chu], dn_ra)
 
 
 if __name__ == "__main__":

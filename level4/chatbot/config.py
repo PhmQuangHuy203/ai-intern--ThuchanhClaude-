@@ -35,6 +35,13 @@ NGHI_TRUA = (time(12, 0), time(13, 0))
 GIO_VN = timezone(timedelta(hours=7), "ICT")
 THU = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 
+# ---- Xin nghỉ (xin_nghi.py) ----
+# Đơn nghỉ phép / nghỉ không lương / xin đến muộn và trạng thái duyệt
+XIN_NGHI_PATH = LOGS_DIR / "xin_nghi.json"
+# Khớp intent nghi_phep: 12 ngày phép năm, gửi đơn trước ít nhất 3 ngày làm việc
+NGAY_PHEP_NAM = 12
+BAO_TRUOC_NGAY = 3
+
 # Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
 SEED = int(os.getenv("SEED", "42"))
 # Tỷ lệ tập test (đề bài: 80/20)

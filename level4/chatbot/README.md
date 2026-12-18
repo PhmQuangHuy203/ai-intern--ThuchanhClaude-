@@ -34,6 +34,16 @@ Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa
 3. Quản trị xem bảng công ở mục **Bảng chấm công** (theo tháng, lọc theo mã nếu cần) và bấm **Xuất Excel** để tải file `.xlsx` gồm sheet *Tổng hợp* (ngày công, tổng giờ, số lần đi muộn / về sớm của từng người) và *Chi tiết* (từng ngày). Dữ liệu chấm công gốc nằm ở `logs/cham_cong.csv`.
 4. Sau khi nhập đúng mã + PIN ở tab Chấm công, nhân viên có thể hỏi trong tab **Chat**: `hôm nay tôi chấm công chưa?`, `tôi vào ca lúc mấy giờ?`, `mình tan ca chưa`, `tháng này tôi đi muộn mấy lần?`, `em về sớm mấy lần rồi`, `tháng này tôi được bao nhiêu ngày công`, `tháng trước tôi đi muộn mấy lần`. Bot trả lời theo dữ liệu chấm công (không qua model). Phiên chat nhớ mã nhân viên 15 phút; chưa nhập PIN hoặc quá 15 phút thì bot hướng dẫn sang tab Chấm công. Bot không hỏi PIN trong khung chat để PIN không hiện trong lịch sử hội thoại.
 
+### Xin nghỉ
+
+1. Nhân viên mở tab **Xin nghỉ**, nhập mã + PIN, chọn loại đơn:
+   - **Nghỉ phép**: từ ngày – đến ngày (để trống "Đến ngày" nếu nghỉ 1 ngày). Chỉ tính thứ Hai – thứ Sáu, mỗi năm 12 ngày phép; đơn đang chờ duyệt cũng được trừ tạm. Báo trước dưới 3 ngày làm việc thì vẫn gửi được nhưng có cảnh báo.
+   - **Nghỉ không lương**: như nghỉ phép nhưng không trừ phép năm.
+   - **Xin đến muộn**: một ngày và giờ dự kiến đến (sau 8:30, trước 17:30).
+2. Ngày nhập dạng `24/12/2026`, giờ dạng `9:30`. Một người không có hai đơn trùng ngày; một đơn nghỉ tối đa 30 ngày; gửi bù được trong 30 ngày đã qua.
+3. **Xem đơn của tôi** hiện các đơn và số ngày phép còn lại. Đơn còn chờ duyệt thì tự hủy được bằng mã đơn.
+4. Quản trị mở mục **Đơn xin nghỉ** ở tab Quản trị, nhập mã đơn và bấm **Duyệt** hoặc **Từ chối** (ghi chú không bắt buộc). Đơn lưu ở `logs/xin_nghi.json`.
+
 ## Kết quả
 
 | | |
@@ -75,4 +85,5 @@ docker compose build                               # sau khi sửa code: service
 | `bot.py`, `app.py` | Logic chatbot và giao diện Gradio (tab Chat, tab Quản trị) |
 | `teach.py` | Tab Quản trị: sửa câu trả lời trong `intents.json`, train lại |
 | `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
+| `xin_nghi.py` | Xin nghỉ: đơn nghỉ phép / nghỉ không lương / xin đến muộn, phép năm, duyệt / từ chối |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |
