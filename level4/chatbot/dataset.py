@@ -50,6 +50,14 @@ def validate_intents(intents: list[dict]) -> list[str]:
             loi.append(
                 f"'{tag}': cần {config.MIN_RESPONSES}–{config.MAX_RESPONSES} câu trả lời, hiện có {n_res}"
             )
+    # Cùng một câu (sau chuẩn hóa) ở hai intent: to_xy chỉ giữ lần đầu, nhãn còn lại bị bỏ âm thầm
+    noi_gap: dict[str, str] = {}
+    for it in intents:
+        for p in it.get("patterns", []):
+            khoa = normalize(p)
+            truoc = noi_gap.setdefault(khoa, it.get("tag"))
+            if khoa and truoc != it.get("tag"):
+                loi.append(f"Câu '{p}' nằm ở cả '{truoc}' và '{it.get('tag')}'")
     return loi
 
 

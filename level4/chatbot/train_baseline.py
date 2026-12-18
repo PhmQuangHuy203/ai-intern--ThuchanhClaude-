@@ -12,6 +12,9 @@ Chạy riêng baseline: docker compose run --rm dev python train_baseline.py
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -54,6 +57,16 @@ def build_pipeline(kind: str) -> Pipeline:
     return Pipeline([("tfidf", build_vectorizer(kind)), ("clf", clf)])
 
 
+
+def save_baseline(pipe: Pipeline, name: str, models_dir: Path = config.MODELS_DIR) -> None:
+    """Lưu baseline.joblib kèm baseline.json ghi tên model, để bot.py đối chiếu với best.json khi nạp."""
+    models_dir = Path(models_dir)
+    models_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipe, models_dir / "baseline.joblib")
+    with open(models_dir / "baseline.json", "w", encoding="utf-8") as f:
+        json.dump({"name": name}, f, ensure_ascii=False)
+
+
 def main() -> int:
     intents = load_intents()
     labels = [it["tag"] for it in intents]
@@ -87,8 +100,7 @@ def main() -> int:
 
     # Chọn theo CV trên train, không theo điểm test
     chon = max(KINDS, key=lambda k: ket_qua[k]["cv_macro_f1"])
-    config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(pipelines[chon], config.MODELS_DIR / "baseline.joblib")
+    save_baseline(pipelines[chon], f"baseline_{chon}")
     ev.save_json(
         {"selected": chon, "selected_by": f"cv_macro_f1 ({config.CV_FOLDS}-fold trên train)",
          "seed": config.SEED, "C": C, "results": ket_qua},

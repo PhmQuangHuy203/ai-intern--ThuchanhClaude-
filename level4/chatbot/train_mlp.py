@@ -167,12 +167,16 @@ class MLPClassifier:
 
 
 if __name__ == "__main__":
-    # Chạy nhanh để xem từng cấu hình; train.py mới là entrypoint đầy đủ (CV, chọn model, báo cáo)
+    # Chạy nhanh để xem từng cấu hình; train.py mới là entrypoint đầy đủ (CV, chọn model, báo cáo).
+    # Chỉ in CV macro-F1 trên train, không in điểm test, để không ai chọn cấu hình theo tập test.
     from dataset import load_intents, split_data, to_xy
-    from sklearn.metrics import accuracy_score
+    from evaluate import cross_val_proba, proba_to_labels
+    from sklearn.metrics import f1_score
 
     sp = split_data(*to_xy(load_intents()))
+    labels = sorted(set(sp.y_train))
     for c in CONFIGS:
-        m = MLPClassifier(c).fit(sp.x_train, sp.y_train)
-        acc = accuracy_score(sp.y_test, m.predict(sp.x_test))
-        print(f"{c.name:<24} loss cuối={m.history['train_loss'][-1]:.4f} | accuracy test={acc:.3f}")
+        oof = cross_val_proba(lambda c=c: MLPClassifier(c), sp.x_train, sp.y_train, labels,
+                              config.CV_FOLDS, config.SEED)
+        f1 = f1_score(sp.y_train, proba_to_labels(oof, labels), average="macro")
+        print(f"{c.name:<24} CV macro-F1 ({config.CV_FOLDS}-fold trên train)={f1:.3f}")

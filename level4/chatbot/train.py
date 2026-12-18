@@ -8,7 +8,7 @@ Quy trình (đúng quy tắc trong CLAUDE.md, tập test KHÔNG dùng để ch�
    - MLP: fit thêm một lần trên 80% train, theo dõi loss trên 20% train còn lại -> loss curve.
 3. Chọn model có macro-F1 CV cao nhất.
 4. Chọn ngưỡng hỏi lại từ xác suất out-of-fold (train) + data/oos.txt.
-5. Ghi models/ (baseline.joblib, mlp.*, best.json), reports/ (metrics.json, PNG) và MODEL_REPORT.md.
+5. Ghi models/ (baseline.joblib + baseline.json, mlp.*, best.json), reports/ (metrics.json, PNG) và MODEL_REPORT.md.
 
 Chạy: docker compose run --rm train      (hoặc: docker compose run --rm dev python train.py)
 """
@@ -19,7 +19,6 @@ import time
 from dataclasses import asdict
 from datetime import datetime
 
-import joblib
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
@@ -27,7 +26,7 @@ from sklearn.model_selection import train_test_split
 import config
 import evaluate as ev
 from dataset import load_intents, load_oos, split_data, to_xy
-from train_baseline import C, KINDS, build_pipeline
+from train_baseline import C, KINDS, build_pipeline, save_baseline
 from train_mlp import CONFIGS, MLPClassifier
 
 # Phần train dành ra làm validation khi vẽ loss curve (không đụng tới tập test)
@@ -118,7 +117,7 @@ def main() -> int:
 
     # ---- Lưu model ----
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(fitted[best_baseline], config.MODELS_DIR / "baseline.joblib")
+    save_baseline(fitted[best_baseline], best_baseline)
     fitted[best_mlp].save(config.MODELS_DIR, prefix="mlp")
     best_info = {
         "name": best,

@@ -59,7 +59,7 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 4. [x] Ngày 10: `bot.py`, `app.py` (Gradio), skill `/train-eval`, subagent `ml-reviewer`, `test-writer`
 5. [x] Ngày 11: Dockerfile multi-stage + torch CPU, service `train` và `app`, `MODEL_REPORT.md`, `REPORT.md`, `README.md`
 
-Đã chạy `ml-reviewer`, `/train-eval` và `test-writer` (2026-12-14), kết quả ở `REPORT.md` mục 6.1–6.3; test thêm nằm ở `tests/test_*_extra.py`. Còn lại: quyết định có xử lý các rủi ro ở mục 6.1 và các hành vi đáng ngờ của `bot.py` ở mục 6.3 hay không.
+Đã chạy `ml-reviewer`, `/train-eval` và `test-writer` (2026-12-14), kết quả ở `REPORT.md` mục 6.1–6.3; test thêm nằm ở `tests/test_*_extra.py`. Ngày 2026-12-18 đã sửa 6.1 #5, #7, #8 và 6.3 #1, #2 (test ở `tests/test_ra_soat.py`). Còn lại: 6.1 #1–#4, #6, #9 (đổi cách chia/CV nên đổi số liệu báo cáo, cần train lại) và 6.3 #3.
 
 ## Quy tắc
 

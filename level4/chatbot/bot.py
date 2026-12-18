@@ -50,10 +50,25 @@ def load_classifier(models_dir: Path = config.MODELS_DIR) -> tuple[object, dict]
     if best["type"] == "mlp":
         from train_mlp import MLPClassifier  # import muộn: chỉ cần torch khi model là MLP
 
-        return MLPClassifier.load(models_dir, prefix="mlp"), best
+        clf = MLPClassifier.load(models_dir, prefix="mlp")
+        _kiem_tra_ten(best["name"], clf.cfg.name, models_dir / "mlp.json")
+        return clf, best
     import joblib
 
+    ten_file = models_dir / "baseline.json"  # train.py / train_baseline.py ghi kèm baseline.joblib
+    if ten_file.exists():
+        with open(ten_file, encoding="utf-8") as f:
+            _kiem_tra_ten(best["name"], json.load(f).get("name"), ten_file)
     return joblib.load(models_dir / "baseline.joblib"), best
+
+
+def _kiem_tra_ten(ten_best: str, ten_file: str | None, nguon: Path) -> None:
+    """Báo lỗi nếu file model không phải model mà best.json chọn (ví dụ bị train_baseline.py ghi đè)."""
+    if ten_file != ten_best:
+        raise ValueError(
+            f"best.json chọn '{ten_best}' nhưng {nguon.name} là '{ten_file}'. "
+            "Hãy train lại đầy đủ: docker compose run --rm train"
+        )
 
 
 def dien_thoi_gian(cau: str, luc: datetime | None = None) -> str:
@@ -165,6 +180,9 @@ class IntentBot:
         if not text or not text.strip():
             return EMPTY
         khong_dau = normalize_no_accents(text)
+        # Câu chỉ có ký tự đặc biệt / emoji ("???", "👍"): không có chữ để hiểu, không ghi log cho đỡ nhiễu
+        if not khong_dau:
+            return EMPTY
 
         # 0. Câu gần giống một cặp hỏi–đáp đã được duyệt -> trả đúng câu trả lời đã dạy
         qa = self._hoi_dap(khong_dau)
@@ -173,6 +191,10 @@ class IntentBot:
             return qa[1]
 
         intent, prob = self.predict(text)
+        # Model cũ có thể còn intent đã bị đổi tên / xóa khỏi intents.json: coi như chưa hiểu
+        if intent not in self.intents:
+            self._log_unknown(text, intent, prob)
+            return CLARIFY
         truoc = ctx.get("last_intent")
 
         # 1. Câu nối tiếp chủ đề trước: "còn thứ Bảy thì sao?" sau khi hỏi giờ làm việc

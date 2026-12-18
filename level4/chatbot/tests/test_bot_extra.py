@@ -64,10 +64,12 @@ def test_cau_rong_tra_empty_khong_goi_model_khong_doi_ctx(tao_bot, tmp_path, cau
     assert not (tmp_path / "unknown.csv").exists()
 
 
-def test_cau_chi_ky_tu_dac_biet_van_hoi_lai_va_ghi_log(tao_bot, tmp_path):
+def test_cau_chi_ky_tu_dac_biet_nhac_hoi_va_khong_ghi_log(tao_bot, tmp_path):
+    # Trước đây "???" đi qua model và bị ghi vào unknown.csv (REPORT.md 6.3 #2), nay coi như câu rỗng
     b = tao_bot({})
-    assert b.reply("???", {}) == CLARIFY
-    assert _doc_log(tmp_path / "unknown.csv")[1][1] == "???"
+    assert b.reply("???", {}) == EMPTY
+    assert b.classifier.da_goi == []
+    assert not (tmp_path / "unknown.csv").exists()
 
 
 # ---- ctx ----

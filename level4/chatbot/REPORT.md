@@ -74,10 +74,10 @@ Chạy ngày 2026-12-14. Subagent chỉ đọc code, không chạy lệnh.
 | 2 | Trung bình | `train.py:111-114` | `oos.txt` vừa chọn ngưỡng vừa báo cáo tỷ lệ hỏi lại, nên 83% là con số lạc quan (đã ghi chú trong `MODEL_REPORT.md`) | Tách `oos_tune` / `oos_eval`, bổ sung thêm câu OOS | Đã ghi chú, chưa tách |
 | 3 | Thấp–TB | `train.py:111-112` | Câu hợp lệ dùng xác suất out-of-fold, câu OOS dùng model fit toàn bộ train (tự tin hơn), nên ngưỡng hơi lệch | Lấy xác suất OOS từ các model fold | Chưa xử lý |
 | 4 | Thấp | `train_mlp.py:39` | Vectorizer của MLP cố định theo CV của baseline trên cùng các fold, CV của MLP hơi lạc quan | Ghi chú, hoặc đưa vectorizer vào lưới cấu hình | Chưa xử lý |
-| 5 | Thấp | `train_mlp.py:174-178` | `__main__` in accuracy test cho từng cấu hình, dễ dẫn tới chọn theo test (`train.py` không dùng khối này) | In CV macro-F1 thay cho điểm test | Chưa xử lý |
+| 5 | Thấp | `train_mlp.py:174-178` | `__main__` in accuracy test cho từng cấu hình, dễ dẫn tới chọn theo test (`train.py` không dùng khối này) | In CV macro-F1 thay cho điểm test | Đã sửa 2026-12-18: chỉ in CV macro-F1 |
 | 6 | Thấp | `train_baseline.py:27-29`, `train_mlp.py:36,43-48` | `C=10`, `epochs=120` và 4 cấu hình được cố định trước, không có dấu vết chọn bằng gì | Đưa C vào danh sách ứng viên CV, hoặc ghi rõ cách chọn | Chưa xử lý |
-| 7 | Thấp | `bot.py:42-48` | Bot nạp model theo `best["type"]` mà không đối chiếu `best["name"]`; chạy riêng `train_baseline.py` có thể ghi đè `baseline.joblib` | Kiểm tra tên khớp khi nạp | Chưa xử lý |
-| 8 | Thấp | `dataset.py:68` | Câu trùng ở hai intent khác nhau bị bỏ im lặng | Báo lỗi trong `validate_intents` | Chưa xử lý |
+| 7 | Thấp | `bot.py:42-48` | Bot nạp model theo `best["type"]` mà không đối chiếu `best["name"]`; chạy riêng `train_baseline.py` có thể ghi đè `baseline.joblib` | Kiểm tra tên khớp khi nạp | Đã sửa 2026-12-18: lưu kèm `baseline.json`, `load_classifier` báo lỗi nếu tên khác `best.json` |
+| 8 | Thấp | `dataset.py:68` | Câu trùng ở hai intent khác nhau bị bỏ im lặng | Báo lỗi trong `validate_intents` | Đã sửa 2026-12-18 |
 | 9 | Thấp | `train_mlp.py:51-55` | Chưa có `torch.use_deterministic_algorithms(True)` / cố định số luồng | Thêm nếu cần tái lập bit-by-bit | Chưa xử lý |
 
 ### 6.2 Skill `/train-eval`
@@ -137,8 +137,8 @@ Chạy ngày 2026-12-14. Subagent được yêu cầu chỉ viết trường h�
 | `test_log_file_da_co_du_lieu_thi_khong_ghi_lai_header` | `test_header_chi_ghi_mot_lan` | Hai bot khác nhau, kiểm tra việc đọc trạng thái file trên đĩa |
 | `test_cau_ngan_khong_dau_hieu_van_dung_followups_truoc` | `test_cau_noi_tiep_dung_followups_cua_intent_truoc` | Chỉ dựa vào điều kiện câu ≤ 4 từ, không có "còn"/"thì sao" |
 
-**Hành vi đáng ngờ subagent nêu ra** (không test nào fail; chưa xử lý vì chưa rõ là lỗi hay chủ ý):
+**Hành vi đáng ngờ subagent nêu ra** (không test nào fail; mục 1–2 đã sửa ngày 2026-12-18, mục 3 giữ nguyên):
 
-1. `bot.py:135`: `KeyError` nếu model trả về lớp không có trong `intents.json` (model cũ sau khi đổi tên/xóa intent).
-2. `bot.py:116`: câu chỉ có ký tự đặc biệt ("???", emoji) vẫn đi qua model và bị ghi vào `unknown.csv`, làm log nhiễu.
+1. `bot.py:135`: `KeyError` nếu model trả về lớp không có trong `intents.json` (model cũ sau khi đổi tên/xóa intent). **Đã sửa 2026-12-18:** bot hỏi lại và ghi log.
+2. `bot.py:116`: câu chỉ có ký tự đặc biệt ("???", emoji) vẫn đi qua model và bị ghi vào `unknown.csv`, làm log nhiễu. **Đã sửa 2026-12-18:** xử lý như câu rỗng, không gọi model, không ghi log.
 3. `bot.py:26`: dấu hiệu "con" khớp cả nghĩa "con cái", nên câu dài có chữ này vẫn bị coi là câu nối tiếp. Rủi ro thấp vì còn phải khớp từ khóa followup.
