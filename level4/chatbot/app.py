@@ -33,8 +33,9 @@ from preprocess import normalize_no_accents
 BOT = IntentBot.from_models()
 
 ASSETS = config.BASE_DIR / "assets"
-# Avatar người dùng dạng data URI để nhúng vào CSS
+# Avatar dạng data URI (nhúng thẳng vào trang, không phụ thuộc đường dẫn file của Gradio)
 AVATAR_NGUOI = "data:image/svg+xml;base64," + base64.b64encode((ASSETS / "user.svg").read_bytes()).decode()
+AVATAR_BOT = "data:image/svg+xml;base64," + base64.b64encode((ASSETS / "bot.svg").read_bytes()).decode()
 VI_DU = [
     "Mỗi năm được nghỉ phép bao nhiêu ngày?",
     "giờ làm việc thế nào?",
@@ -393,6 +394,9 @@ footer {{ opacity: .55; }}
 #khung-chat .user-row .avatar-container {{ background: url("{AVATAR_NGUOI}") center / cover no-repeat;
                                           border-radius: 50%; overflow: hidden; }}
 #khung-chat .user-row .avatar-container img {{ opacity: 0; }}
+#khung-chat .bot-row .avatar-container {{ background: url("{AVATAR_BOT}") center / cover no-repeat;
+                                         border-radius: 50%; overflow: hidden; }}
+#khung-chat .bot-row .avatar-container img {{ opacity: 0; }}
 #khung-chat .message .prose, #khung-chat .message p {{ font-size: 15px !important; line-height: 1.55 !important; }}
 #khung-chat .message-buttons, #khung-chat .icon-button-wrapper {{ opacity: .5; }}
 
@@ -459,7 +463,7 @@ EP_GIAO_DIEN_SANG = """
   }
 }
 """
-ANH_BOT = f"/gradio_api/file={ASSETS / 'bot.svg'}"
+ANH_BOT = AVATAR_BOT
 THUONG_HIEU = f"""
 <div id="thuong-hieu">
   <img src="{ANH_BOT}" alt="">
