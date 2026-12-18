@@ -14,6 +14,7 @@ Chạy: docker compose up app  ->  http://localhost:7860
 """
 from __future__ import annotations
 
+import base64
 import hmac
 import tempfile
 import time
@@ -32,6 +33,8 @@ from preprocess import normalize_no_accents
 BOT = IntentBot.from_models()
 
 ASSETS = config.BASE_DIR / "assets"
+# Avatar người dùng dạng data URI để nhúng vào CSS
+AVATAR_NGUOI = "data:image/svg+xml;base64," + base64.b64encode((ASSETS / "user.svg").read_bytes()).decode()
 VI_DU = [
     "Mỗi năm được nghỉ phép bao nhiêu ngày?",
     "giờ làm việc thế nào?",
@@ -386,6 +389,10 @@ footer {{ opacity: .55; }}
                             border-radius: 18px 18px 6px 18px !important; box-shadow: 0 4px 12px rgba(20,140,190,.18) !important; }}
 #khung-chat .message.user * {{ color: #fff !important; }}
 #khung-chat .avatar-container img {{ border-radius: 50%; }}
+/* Avatar người dùng nhúng thẳng (data URI): không phụ thuộc đường dẫn file của Gradio, trình duyệt nào cũng hiện */
+#khung-chat .user-row .avatar-container {{ background: url("{AVATAR_NGUOI}") center / cover no-repeat;
+                                          border-radius: 50%; overflow: hidden; }}
+#khung-chat .user-row .avatar-container img {{ opacity: 0; }}
 #khung-chat .message .prose, #khung-chat .message p {{ font-size: 15px !important; line-height: 1.55 !important; }}
 #khung-chat .message-buttons, #khung-chat .icon-button-wrapper {{ opacity: .5; }}
 
