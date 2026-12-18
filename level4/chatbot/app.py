@@ -6,8 +6,8 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 - Tab "Chat": hỏi đáp.
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
-- Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): duyệt / xóa câu trong hàng chờ (duyệt xong bot nạp lại dữ liệu
-  ngay), sửa câu trả lời đang có, train lại và nạp model mới; quản lý nhân viên chấm công, xem bảng công và xuất Excel.
+- Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): train lại và nạp model mới, sửa câu trả lời đang có;
+  quản lý nhân viên chấm công, xem bảng công và xuất Excel.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -40,7 +40,6 @@ VI_DU = [
     "hôm nay tôi chấm công chưa?",
     "tháng này tôi đi muộn mấy lần?",
 ]
-COT_CHO_DUYET = ["id", "thoi_gian", "cau", "tag", "tra_loi"]
 # Tên dễ đọc của từng chủ đề; tag mới chưa có ở đây thì hiện tag (bỏ dấu gạch dưới)
 TEN_CHU_DE = {
     "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
@@ -109,58 +108,12 @@ def xoa():
 CHUA_DANG_NHAP = ("⚠️ Phiên quản trị đã hết (app vừa khởi động lại hoặc chưa đăng nhập). "
                   "Bấm F5, nhập mật khẩu và bấm **Đăng nhập** lại rồi thao tác lại.")
 
-def _bang_cho_duyet():
-    cho = teach.doc_cho_duyet()
-    bang = [[c.get(k, "") for k in COT_CHO_DUYET] for c in cho]
-    nhan = [
-        (f"#{c['id']} [{c['tag']}] {c['cau']}" + (f" → {c['tra_loi']}" if c.get("tra_loi") else ""), c["id"])
-        for c in cho
-    ]
-    return bang, gr.update(choices=nhan, value=[])
-
-
 def dang_nhap(mat_khau: str):
     if not config.ADMIN_PASSWORD:
-        return False, "Tab Quản trị đang khóa: đặt biến ADMIN_PASSWORD trong compose.yaml.", *_an_hien(False)
+        return False, "Tab Quản trị đang khóa: đặt biến ADMIN_PASSWORD trong compose.yaml.", gr.update(visible=False)
     if not hmac.compare_digest((mat_khau or "").encode(), config.ADMIN_PASSWORD.encode()):
-        return False, "Sai mật khẩu.", *_an_hien(False)
-    return True, "Đã đăng nhập.", *_an_hien(True)
-
-
-def _an_hien(hien: bool):
-    bang, chon = _bang_cho_duyet() if hien else ([], gr.update(choices=[], value=[]))
-    return gr.update(visible=hien), bang, chon
-
-
-def lam_moi(da_dang_nhap: bool):
-    if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
-    return *_bang_cho_duyet(), ""
-
-
-def duyet_cau(da_dang_nhap: bool, ids: list[int]):
-    """Ghi câu đã duyệt vào intents.json rồi nạp lại bot: cặp hỏi–đáp có hiệu lực ngay, chưa cần train."""
-    global BOT
-    if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
-    if not ids:
-        return *_bang_cho_duyet(), "Chưa chọn câu nào."
-    n = teach.duyet(ids)
-    if n:
-        BOT = IntentBot.from_models()
-    return *_bang_cho_duyet(), (
-        f"Đã cập nhật {n} câu vào data/intents.json. Câu hỏi có kèm câu trả lời được dùng ngay; "
-        "bấm \"Train lại\" để bot nhận ra cả những cách hỏi tương tự."
-    )
-
-
-def xoa_cau(da_dang_nhap: bool, ids: list[int]):
-    if not da_dang_nhap:
-        return [], gr.update(choices=[], value=[]), CHUA_DANG_NHAP
-    if not ids:
-        return *_bang_cho_duyet(), "Chưa chọn câu nào."
-    n = teach.xoa(ids)
-    return *_bang_cho_duyet(), f"Đã xóa {n} câu khỏi hàng chờ."
+        return False, "Sai mật khẩu.", gr.update(visible=False)
+    return True, "Đã đăng nhập.", gr.update(visible=True)
 
 
 def train_lai(da_dang_nhap: bool):
@@ -416,12 +369,6 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             nut_dang_nhap = gr.Button("Đăng nhập", scale=1)
         qt_kq = gr.Markdown()
         with gr.Column(visible=False) as khu_qt:
-            bang_cho = gr.Dataframe(headers=COT_CHO_DUYET, label="Câu chờ duyệt", interactive=False)
-            chon_cau = gr.CheckboxGroup(label="Chọn câu để duyệt hoặc xóa", choices=[])
-            with gr.Row():
-                nut_lam_moi = gr.Button("Làm mới")
-                nut_duyet = gr.Button("Duyệt (thêm vào dữ liệu)", variant="primary")
-                nut_bo = gr.Button("Xóa khỏi hàng chờ", variant="stop")
             gr.Markdown("Train lại mất khoảng 1 phút. Trong lúc train, bot vẫn trả lời bằng model cũ.")
             nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
             log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
@@ -481,8 +428,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_ls.click(xem_lich_su, cc_vao, cc_ra)
 
     # Quản trị
-    ds_cho = [bang_cho, chon_cau, qt_kq]
-    dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt, bang_cho, chon_cau]
+    dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt]
     mo_sua_ra = [sua_tag, sua_muc, sua_noi_dung, sua_cu, sua_kq]
     for su_kien in (nut_dang_nhap.click, o_mat_khau.submit):
         su_kien(dang_nhap, o_mat_khau, dang_nhap_ra).then(ds_nhan_vien, da_dang_nhap, bang_nv).then(
@@ -497,9 +443,6 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     bc_ra = [bc_tong, bc_chi_tiet, bc_kq, bc_file]
     nut_xem_bc.click(xem_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_xuat_bc.click(xuat_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
-    nut_lam_moi.click(lam_moi, da_dang_nhap, ds_cho)
-    nut_duyet.click(duyet_cau, [da_dang_nhap, chon_cau], ds_cho)
-    nut_bo.click(xoa_cau, [da_dang_nhap, chon_cau], ds_cho)
     nut_train.click(train_lai, da_dang_nhap, [log_train, o_model])
 
 

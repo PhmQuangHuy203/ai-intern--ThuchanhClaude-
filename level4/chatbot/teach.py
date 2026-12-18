@@ -1,15 +1,11 @@
-"""Dữ liệu dạy bot: hàng chờ câu mới -> quản trị duyệt -> thêm vào intents.json -> train lại.
+"""Quản trị dữ liệu của bot (tab Quản trị): sửa câu trả lời và train lại.
 
-Luồng:
-1. `them_cho_duyet` (giao diện chat không còn gọi) ghi câu hỏi + chủ đề đúng (có thể kèm câu trả lời) vào
-   logs/pending.json. Câu chưa được duyệt thì KHÔNG ảnh hưởng gì tới bot (tránh bị dạy sai).
-2. Quản trị (tab Quản trị, có mật khẩu) gọi `duyet` -> câu được thêm vào `patterns` của intent, câu trả lời
-   (nếu có) thành một cặp trong `qa` mà bot dùng ngay khi nạp lại dữ liệu; hoặc `xoa` -> bỏ khỏi hàng chờ.
-3. `train_lai` chạy lại đúng quy trình của train.py (CV, chọn model, chọn ngưỡng) trong tiến trình con.
-   Sau đó app nạp lại model mới.
+- `ds_cau_tra_loi` / `sua_cau_tra_loi`: xem và sửa câu trả lời đang có (`responses`, `followups`, `qa`) trong
+  data/intents.json. Bot dùng câu mới ngay, không cần train lại.
+- `train_lai`: chạy lại đúng quy trình của train.py (CV, chọn model, chọn ngưỡng) trong tiến trình con.
+  Sau đó app nạp lại model mới.
 
-Ngoài ra quản trị sửa được câu trả lời đang có (`responses`, `followups`, `qa`) bằng `sua_cau_tra_loi`.
-Tạo intent mới, thêm / bớt từ khóa `followups` vẫn làm bằng tay trong intents.json.
+Thêm câu mẫu (`patterns`), cặp hỏi–đáp (`qa`), intent mới hay từ khóa `followups` thì sửa tay intents.json.
 """
 from __future__ import annotations
 
@@ -18,18 +14,15 @@ import os
 import subprocess
 import sys
 import threading
-from datetime import datetime
 from pathlib import Path
 
 import config
-from preprocess import normalize, normalize_no_accents
 
 # Chỉ cho một lần train chạy tại một thời điểm
 _KHOA_TRAIN = threading.Lock()
 # Đọc - sửa - ghi intents.json phải trọn một lượt, để hai quản trị thao tác cùng lúc không ghi đè nhau
 _KHOA_DU_LIEU = threading.Lock()
-# Câu dạy bot dài quá thường là dán nhầm; giới hạn để hàng chờ gọn
-MAX_DO_DAI = 200
+# Câu trả lời dài quá thường là dán nhầm
 MAX_TRA_LOI = 500
 
 
@@ -50,118 +43,6 @@ def _ghi_json(data, path: Path) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
     os.replace(tam, path)
-
-
-def doc_cho_duyet(pending_path: Path = config.PENDING_PATH) -> list[dict]:
-    """Danh sách câu đang chờ duyệt: [{"id", "thoi_gian", "cau", "tag"}, ...]."""
-    return _doc_json(pending_path, [])
-
-
-def them_cho_duyet(
-    cau: str,
-    tag: str,
-    intents_path: Path = config.INTENTS_PATH,
-    pending_path: Path = config.PENDING_PATH,
-    tra_loi: str = "",
-) -> tuple[bool, str]:
-    """Thêm (câu, tag, câu trả lời nếu có) vào hàng chờ. Trả về (thành công?, thông báo cho người dùng).
-
-    Không có câu trả lời: chỉ dạy bot nhận ra cách hỏi (câu sẽ vào `patterns`).
-    Có câu trả lời: dạy thêm cặp hỏi–đáp (vào `qa`); câu bot đã biết vẫn được gửi để cập nhật câu trả lời.
-    """
-    cau = " ".join((cau or "").split())
-    tra_loi = (tra_loi or "").strip()
-    if not cau:
-        return False, "Bạn chưa nhập câu hỏi."
-    if len(cau) > MAX_DO_DAI:
-        return False, f"Câu hỏi dài quá (tối đa {MAX_DO_DAI} ký tự)."
-    if len(tra_loi) > MAX_TRA_LOI:
-        return False, f"Câu trả lời dài quá (tối đa {MAX_TRA_LOI} ký tự)."
-    intents = _doc_json(intents_path, {"intents": []})["intents"]
-    tags = {it["tag"] for it in intents}
-    if tag not in tags:
-        return False, "Bạn chưa chọn chủ đề hợp lệ."
-    khoa = normalize(cau)
-    if not khoa:
-        return False, "Câu hỏi không có chữ nào."
-    if not tra_loi:
-        for it in intents:
-            if any(normalize(p) == khoa for p in it["patterns"]):
-                return False, f"Bot đã biết câu này (chủ đề {it['tag']}). Muốn đổi câu trả lời thì nhập thêm câu trả lời."
-    cho = doc_cho_duyet(pending_path)
-    if any(normalize(c["cau"]) == khoa for c in cho):
-        return False, "Câu này đã có trong hàng chờ duyệt."
-    moi_id = max((c["id"] for c in cho), default=0) + 1
-    cho.append({"id": moi_id, "thoi_gian": datetime.now().isoformat(timespec="seconds"), "cau": cau, "tag": tag,
-                "tra_loi": tra_loi})
-    _ghi_json(cho, pending_path)
-    return True, "Cảm ơn bạn! Câu hỏi đã được gửi, quản trị viên sẽ duyệt rồi train lại bot."
-
-
-def duyet(
-    ids: list[int],
-    intents_path: Path = config.INTENTS_PATH,
-    pending_path: Path = config.PENDING_PATH,
-) -> int:
-    """Áp dụng các câu có id trong `ids` vào dữ liệu rồi bỏ khỏi hàng chờ.
-
-    - Câu hỏi chưa có thì thêm vào `patterns` của intent.
-    - Có câu trả lời thì ghi cặp hỏi–đáp vào `qa` của intent; câu hỏi (bỏ dấu) đã có trong `qa` của bất kỳ
-      intent nào thì thay câu trả lời cũ, nên dạy lại cùng câu hỏi là cách cập nhật câu trả lời.
-    Trả về số câu đã làm thay đổi dữ liệu. Câu trùng hoàn toàn hoặc thuộc intent đã bị xóa chỉ bị bỏ khỏi hàng chờ.
-    """
-    with _KHOA_DU_LIEU:
-        return _duyet(ids, intents_path, pending_path)
-
-
-def _duyet(ids: list[int], intents_path: Path, pending_path: Path) -> int:
-    ids = {int(i) for i in ids}
-    cho = doc_cho_duyet(pending_path)
-    data = _doc_json(intents_path, {"intents": []})
-    theo_tag = {it["tag"]: it for it in data["intents"]}
-    da_co = {normalize(p) for it in data["intents"] for p in it["patterns"]}
-    so_them = 0
-    con_lai = []
-    for c in cho:
-        if c["id"] not in ids:
-            con_lai.append(c)
-            continue
-        if c["tag"] not in theo_tag:
-            continue
-        doi = False
-        khoa = normalize(c["cau"])
-        if khoa not in da_co:
-            theo_tag[c["tag"]]["patterns"].append(c["cau"])
-            da_co.add(khoa)
-            doi = True
-        if c.get("tra_loi"):
-            doi = _ghi_qa(data["intents"], theo_tag[c["tag"]], c["cau"], c["tra_loi"]) or doi
-        so_them += doi
-    if so_them:
-        _ghi_json(data, intents_path)
-    _ghi_json(con_lai, pending_path)
-    return so_them
-
-
-def _ghi_qa(intents: list[dict], dich: dict, cau: str, tra_loi: str) -> bool:
-    """Ghi cặp hỏi–đáp vào `dich["qa"]`, bỏ cặp cũ cùng câu hỏi (bỏ dấu) ở mọi intent. Trả về True nếu dữ liệu đổi."""
-    khoa = normalize_no_accents(cau)
-    cu = [(it, q) for it in intents for q in it.get("qa", []) if normalize_no_accents(q["cau"]) == khoa]
-    if len(cu) == 1 and cu[0][0] is dich and cu[0][1]["tra_loi"] == tra_loi:
-        return False
-    for it, q in cu:
-        it["qa"].remove(q)
-    dich.setdefault("qa", []).append({"cau": cau, "tra_loi": tra_loi})
-    return True
-
-
-def xoa(ids: list[int], pending_path: Path = config.PENDING_PATH) -> int:
-    """Bỏ các câu có id trong `ids` khỏi hàng chờ (không thêm vào dữ liệu). Trả về số câu đã bỏ."""
-    ids = {int(i) for i in ids}
-    cho = doc_cho_duyet(pending_path)
-    con_lai = [c for c in cho if c["id"] not in ids]
-    _ghi_json(con_lai, pending_path)
-    return len(cho) - len(con_lai)
 
 
 def _cac_muc(it: dict) -> list[tuple[str, str, str]]:

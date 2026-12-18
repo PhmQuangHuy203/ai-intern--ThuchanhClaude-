@@ -23,7 +23,8 @@ def duong_dan(tmp_path):
 
 def _cham(duong_dan, loai, luc, ma="NV001", pin="1234"):
     nv, log = duong_dan
-    return cc.cham(ma, pin, loai, nv, log, luc=luc)
+    _, ok, tb = cc.cham_nhan_dien(ma, pin, loai, nv, log, luc=luc)
+    return ok, tb
 
 
 # ---- nhân viên và PIN ----

@@ -23,7 +23,7 @@ Thử các câu sau:
 
 Đăng nhập tab **Quản trị** bằng mật khẩu `ADMIN_PASSWORD` (mặc định `admin`; đổi bằng file `.env` cạnh `compose.yaml`, ví dụ `ADMIN_PASSWORD=matkhaucuaban`).
 
-Tab **Chat** không còn mục "Dạy bot" để người dùng gửi câu mới. Muốn dạy thêm cách hỏi: thêm câu vào `patterns` (hoặc cặp hỏi–đáp vào `qa`) trong `data/intents.json`, rồi bấm **Train lại và nạp model mới** (khoảng 1 phút). Hàng chờ duyệt ở tab Quản trị chỉ còn dùng cho câu có sẵn trong `logs/pending.json`.
+Tab **Chat** không còn mục "Dạy bot" để người dùng gửi câu mới. Muốn dạy thêm cách hỏi: thêm câu vào `patterns` (hoặc cặp hỏi–đáp vào `qa`) trong `data/intents.json`, rồi bấm **Train lại và nạp model mới** (khoảng 1 phút).
 
 Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa câu trả lời**, chọn chủ đề, chọn câu trả lời (câu chung, câu theo từ khóa hoặc câu đã dạy), sửa rồi bấm **Lưu câu trả lời**. Bot dùng câu mới **ngay, không cần train lại**. Nếu câu trả lời cũ còn nằm ở mục khác, app sẽ nhắc để sửa nốt. Tạo chủ đề mới, thêm hoặc xóa câu trả lời thì vẫn sửa `data/intents.json` bằng tay.
 
@@ -73,6 +73,6 @@ docker compose build                               # sau khi sửa code: service
 | `evaluate.py` | Metric, CV out-of-fold, chọn ngưỡng, vẽ confusion matrix và loss curve |
 | `train.py` | Entrypoint: train mọi ứng viên, chọn model, sinh `MODEL_REPORT.md` |
 | `bot.py`, `app.py` | Logic chatbot và giao diện Gradio (tab Chat, tab Quản trị) |
-| `teach.py` | Dữ liệu của bot: hàng chờ câu mới, duyệt vào `intents.json`, sửa câu trả lời, train lại |
+| `teach.py` | Tab Quản trị: sửa câu trả lời trong `intents.json`, train lại |
 | `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

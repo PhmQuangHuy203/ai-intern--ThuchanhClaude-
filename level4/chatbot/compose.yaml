@@ -18,8 +18,8 @@ services:
       - ./models:/app/models
       - ./reports:/app/reports
 
-  # Chatbot Gradio. Ghi câu chưa hiểu vào logs/unknown.csv, câu người dùng dạy vào logs/pending.json.
-  # Tab Quản trị duyệt câu (ghi data/intents.json) và train lại (ghi models/, reports/), nên các thư mục này ghi được.
+  # Chatbot Gradio. Ghi câu chưa hiểu vào logs/unknown.csv, lượt chấm công vào logs/cham_cong.csv.
+  # Tab Quản trị sửa câu trả lời, nhân viên (ghi data/) và train lại (ghi models/, reports/), nên các thư mục này ghi được.
   app:
     build: *runtime-build
     image: intent-chatbot

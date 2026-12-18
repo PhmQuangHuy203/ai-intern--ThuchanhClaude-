@@ -179,17 +179,12 @@ def _so_phut_lam(vao: datetime, ra: datetime) -> float:
     return max(0.0, tong - max(0.0, trung))
 
 
-def cham(ma: str, pin: str, loai: str, nv_path: Path = config.NHAN_VIEN_PATH,
-         log_path: Path = config.CHAM_CONG_LOG, luc: datetime | None = None) -> tuple[bool, str]:
-    """Ghi một lượt vào ca (loai="vao") hoặc tan ca (loai="ra"). Trả về (thành công, thông báo)."""
-    _, ok, tb = cham_nhan_dien(ma, pin, loai, nv_path, log_path, luc)
-    return ok, tb
-
-
 def cham_nhan_dien(ma: str, pin: str, loai: str, nv_path: Path = config.NHAN_VIEN_PATH,
                    log_path: Path = config.CHAM_CONG_LOG,
                    luc: datetime | None = None) -> tuple[dict | None, bool, str]:
-    """Như `cham`, kèm nhân viên đã xác thực (None nếu sai mã/PIN) để app nhớ người dùng trong phiên.
+    """Ghi một lượt vào ca (loai="vao") hoặc tan ca (loai="ra"). Trả về (nhân viên, thành công, thông báo).
+
+    Nhân viên đã xác thực (None nếu sai mã/PIN) để app nhớ người dùng trong phiên.
 
     Đúng PIN nhưng bị từ chối (vào ca lần hai, tan ca khi chưa vào) vẫn trả về nhân viên.
     """
