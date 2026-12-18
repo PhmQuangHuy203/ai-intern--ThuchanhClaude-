@@ -48,13 +48,13 @@ Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa
 
 | | |
 |---|---|
-| Dữ liệu | 15 chủ đề, 291 câu (sau khi bỏ trùng): 232 train, 59 test, 30 câu ngoài phạm vi. Chia theo nhóm: câu có dấu và không dấu cùng nội dung luôn cùng một phía |
-| Model được chọn | `mlp_h128_lr5e-3_d0.5` (MLP PyTorch), chọn theo macro-F1 CV cao nhất (0.829; baseline tốt nhất `baseline_char_noaccent` 0.807) |
-| Accuracy trên tập test | **94.9%**, macro-F1 0.951 (59 câu, mục tiêu ≥ 85%) |
-| Baseline tốt nhất | `baseline_char_noaccent`: TF-IDF n-gram ký tự đã bỏ dấu + LogisticRegression, macro-F1 CV 0.807, accuracy test 94.9% |
-| Ngưỡng hỏi lại | 0.55 (chọn bằng CV trên train và `data/oos.txt`): hỏi lại 7% câu test, 53% câu ngoài phạm vi theo xác suất; tính thêm quy tắc từ khóa của chủ đề hỏi thăm thì bot hỏi lại 25/30 câu ngoài phạm vi |
+| Dữ liệu | 16 chủ đề, 309 câu (sau khi bỏ trùng): 246 train, 63 test, 30 câu ngoài phạm vi. Chia theo nhóm: câu có dấu và không dấu cùng nội dung luôn cùng một phía |
+| Model được chọn | `mlp_h256_lr5e-3_d0.2` (MLP PyTorch), chọn theo macro-F1 CV cao nhất (0.850; baseline tốt nhất `baseline_char_noaccent` 0.827) |
+| Accuracy trên tập test | **85.7%**, macro-F1 0.846 (63 câu, mục tiêu ≥ 85%) |
+| Baseline tốt nhất | `baseline_char_noaccent`: TF-IDF n-gram ký tự đã bỏ dấu + LogisticRegression, macro-F1 CV 0.827, accuracy test 88.9% |
+| Ngưỡng hỏi lại | 0.40 (chọn bằng CV trên train và `data/oos.txt`): hỏi lại 3% câu test, 53% câu ngoài phạm vi theo xác suất; tính thêm quy tắc từ khóa của chủ đề hỏi thăm thì bot hỏi lại 23/30 câu ngoài phạm vi |
 
-Kết quả train ngày 2026-12-18, sau khi thêm câu mẫu về nghỉ không lương, xin đến muộn, đi muộn và đổi sang chia train/test, CV theo nhóm câu. Trước đó cặp câu "Tạm biệt" / "tam biet" có thể nằm ở hai phía nên CV lạc quan; CV giờ thấp hơn (0.853 → 0.829) nhưng sát thực tế hơn. Tập test chỉ có 59 câu, mỗi câu sai làm accuracy giảm khoảng 1.7%, nên model được chọn theo CV trên train chứ không theo test. Chủ đề `hoi_tham` trả lời giờ và ngày thật (giờ Việt Nam). Bot không có dữ liệu thời tiết nên chỉ gợi ý xem ứng dụng thời tiết. Chủ đề này chỉ trả lời khi câu có từ khóa (`"chi_theo_tu_khoa": true`); không có thì bot hỏi lại.
+Kết quả train ngày 2026-12-18, sau khi thêm chủ đề `dia_chi` (địa chỉ công ty), câu mẫu về nghỉ không lương, xin đến muộn, đi muộn và đổi sang chia train/test, CV theo nhóm câu. Trước đó cặp câu "Tạm biệt" / "tam biet" có thể nằm ở hai phía nên CV lạc quan; CV giờ thấp hơn (0.853 → 0.829) nhưng sát thực tế hơn. Tập test chỉ có 63 câu, mỗi câu sai làm accuracy giảm khoảng 1.6%, nên model được chọn theo CV trên train chứ không theo test. Chủ đề `hoi_tham` trả lời giờ và ngày thật (giờ Việt Nam). Bot không có dữ liệu thời tiết nên chỉ gợi ý xem ứng dụng thời tiết. Chủ đề này chỉ trả lời khi câu có từ khóa (`"chi_theo_tu_khoa": true`); không có thì bot hỏi lại.
 
 Chi tiết (so sánh baseline với MLP, bảng cấu hình, confusion matrix, loss curve, bảng ngưỡng) nằm trong [MODEL_REPORT.md](MODEL_REPORT.md). Quá trình làm và bài học nằm trong [REPORT.md](REPORT.md).
 

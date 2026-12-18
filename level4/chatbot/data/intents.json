@@ -487,6 +487,38 @@
       }
     },
     {
+      "tag": "dia_chi",
+      "patterns": [
+        "Địa chỉ công ty ở đâu?",
+        "Công ty mình nằm ở đâu vậy?",
+        "Văn phòng công ty ở tầng mấy?",
+        "Cho mình xin địa chỉ văn phòng",
+        "Công ty ở tòa nhà nào?",
+        "Đến công ty đi đường nào?",
+        "Mai đi phỏng vấn thì đến địa chỉ nào?",
+        "Gửi hàng cho công ty thì ghi địa chỉ gì?",
+        "Văn phòng ở số mấy Hồ Tùng Mậu?",
+        "Khách đến công ty thì hướng dẫn thế nào?",
+        "dia chi cong ty o dau",
+        "cty o toa nha nao",
+        "van phong o tang may",
+        "dc cty là gì vậy",
+        "địa chỉ cty",
+        "cong ty nam o duong nao",
+        "e mới vào chưa biết văn phòng ở đâu",
+        "đường đến công ty"
+      ],
+      "responses": [
+        "Công ty ở tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu.",
+        "Văn phòng công ty: tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu. Khi đến, bạn đi thang máy lên tầng 18 và báo lễ tân."
+      ],
+      "followups": {
+        "đường": "Văn phòng ở tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu. Bạn tìm \"Rox Center 136 Hồ Tùng Mậu\" trên Google Maps để chỉ đường.",
+        "bản đồ": "Bạn tìm \"Rox Center 136 Hồ Tùng Mậu\" trên Google Maps, văn phòng ở tầng 18.",
+        "gửi hàng": "Gửi thư, hàng cho công ty bạn ghi: tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu, kèm tên người nhận và số điện thoại."
+      }
+    },
+    {
       "tag": "hoi_tham",
       "chi_theo_tu_khoa": true,
       "patterns": [

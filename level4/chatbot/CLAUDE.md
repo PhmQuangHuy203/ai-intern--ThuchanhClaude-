@@ -33,7 +33,7 @@ docker compose --profile dev up notebook          # Jupyter Lab ở http://local
 ## Cấu trúc (module để phẳng ở gốc, giống level 2)
 
 - `config.py`: đường dẫn, `SEED`, `TEST_SIZE`, `CV_FOLDS`, ngưỡng (`DEFAULT_THRESHOLD`, `THRESHOLD_OVERRIDE` đọc từ env `THRESHOLD`), yêu cầu tối thiểu của dữ liệu.
-- `data/intents.json`: 15 intent (12 ban đầu + `gui_xe`, `tuyen_dung`, `hoi_tham`), mỗi intent gồm `tag`, `patterns` (18 câu, có câu không dấu, viết tắt, sai chính tả), `responses` (2–3 câu) và `followups` (trả lời câu nối tiếp theo từ khóa).
+- `data/intents.json`: 16 intent (12 ban đầu + `gui_xe`, `tuyen_dung`, `hoi_tham`, `dia_chi`: tầng 18 tòa Rox Center, 136 Hồ Tùng Mậu), mỗi intent gồm `tag`, `patterns` (18 câu, có câu không dấu, viết tắt, sai chính tả), `responses` (2–3 câu) và `followups` (trả lời câu nối tiếp theo từ khóa).
 - `data/oos.txt`: câu ngoài phạm vi. Chỉ dùng để chọn ngưỡng và đánh giá việc hỏi lại, không dùng để train.
 - `preprocess.py`: `normalize` (NFC, chữ thường, bỏ ký tự đặc biệt), `remove_accents`, `normalize_no_accents`, `tokenize` (pyvi), `preprocess`.
 - `dataset.py`: `load_intents`, `validate_intents`, `to_xy` (bỏ câu trùng trước khi chia), `split_data` (80/20, stratify, seed, theo nhóm câu: `nhom_cau` = câu bỏ dấu, `chia_theo_nhom` dùng `StratifiedGroupKFold`, nên bản có dấu / không dấu luôn cùng phía), `load_oos`. `evaluate.cross_val_proba` và validation của loss curve cũng chia theo nhóm.
