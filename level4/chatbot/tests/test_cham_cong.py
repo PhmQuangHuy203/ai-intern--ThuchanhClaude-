@@ -12,6 +12,24 @@ def _luc(ngay: int, gio: int, phut: int = 0) -> datetime:
     return datetime(2026, 12, ngay, gio, phut, tzinfo=GIO_VN)  # 14/12/2026 là thứ Hai
 
 
+@pytest.fixture(autouse=True)
+def don_tam(tmp_path, monkeypatch):
+    """Không đọc logs/xin_nghi.json thật: đơn xin nghỉ của test nằm ở file tạm."""
+    p = tmp_path / "xin_nghi.json"
+    goc = cc.don_da_duyet
+    monkeypatch.setattr(cc, "don_da_duyet", lambda path=None: goc(p))
+    return p
+
+
+def _ghi_don(p, *don):
+    """Ghi các đơn (loai, tu, den, gio_den, trang_thai[, ma]) vào file đơn tạm."""
+    ds = [{"id": i, "ma": (d[5] if len(d) > 5 else "NV001"), "ten": "Nguyễn Văn A", "loai": d[0],
+           "tu_ngay": d[1], "den_ngay": d[2], "so_ngay": 1, "gio_den": d[3], "ly_do": "x",
+           "trang_thai": d[4], "ghi_chu": "", "gui_luc": "2026-12-01T08:00:00"} for i, d in enumerate(don, 1)]
+    p.write_text(json.dumps(ds, ensure_ascii=False), encoding="utf-8")
+    return ds
+
+
 @pytest.fixture
 def duong_dan(tmp_path):
     cc._sai_pin.clear()
@@ -138,8 +156,8 @@ def test_bang_cong_va_tong_hop(duong_dan):
     assert bang[3][5] == 3.0 and "Cuối tuần" in bang[3][8]
 
     tong = cc.tong_hop(bang)
-    assert tong == [["NV001", "Nguyễn Văn A", 3, 13.83, 2, 2, 0],
-                    ["NV002", "Trần Thị B", 1, 0, 0, 0, 1]]
+    assert tong == [["NV001", "Nguyễn Văn A", 3, 13.83, 2, 2, 0, 0, 0],
+                    ["NV002", "Trần Thị B", 1, 0, 0, 0, 1, 0, 0]]
     assert cc.bang_cong(cc.doc_luot(log), "2026-11") == []
     assert [d[1] for d in cc.bang_cong(cc.doc_luot(log), "2026-12", "nv002")] == ["NV002"]
 
@@ -266,3 +284,63 @@ def test_thong_ke_khong_muon_lan_nao_va_thang_truoc(duong_dan):
     assert "Tháng trước (12/2026)" in tb and "không đi muộn" in tb
     assert "chưa có lượt chấm công" in cc.thong_ke_thang(
         "NV001", "toi di muon may lan", log, datetime(2027, 1, 17, 9, tzinfo=GIO_VN), nv)
+
+
+# ---- Đơn xin nghỉ đã duyệt trong bảng công ----
+def test_xin_den_muon_da_duyet_tinh_muon_tu_gio_da_xin(duong_dan, don_tam):
+    _cham(duong_dan, "vao", _luc(15, 9, 40))
+    _cham(duong_dan, "vao", _luc(16, 9, 20))
+    don = _ghi_don(don_tam, ("den_muon", "2026-12-15", "2026-12-15", "09:30", "da_duyet"),
+                   ("den_muon", "2026-12-16", "2026-12-16", "09:30", "da_duyet"))
+    bang = cc.bang_cong(cc.doc_luot(duong_dan[1]), "2026-12", don=don)
+    assert [d[6] for d in bang] == [10, 0]
+    assert all("Xin đến muộn đến 09:30 (đã duyệt)" in d[8] for d in bang)
+    assert cc.tong_hop(bang)[0][4] == 1
+
+
+@pytest.mark.parametrize("trang_thai", ["cho_duyet", "tu_choi", "da_huy"])
+def test_don_chua_duyet_khong_tinh(duong_dan, trang_thai):
+    _cham(duong_dan, "vao", _luc(15, 9, 40))
+    don = [{"ma": "NV001", "ten": "A", "loai": "den_muon", "tu_ngay": "2026-12-15", "den_ngay": "2026-12-15",
+            "gio_den": "09:30", "trang_thai": trang_thai}]
+    d = cc.bang_cong(cc.doc_luot(duong_dan[1]), "2026-12", don=don)[0]
+    assert d[6] == 70 and "Xin đến muộn" not in d[8]
+
+
+def test_ngay_nghi_da_duyet_co_dong_rieng_va_duoc_dem(duong_dan, don_tam):
+    _cham(duong_dan, "vao", _luc(16, 8, 30))
+    _cham(duong_dan, "ra", _luc(16, 17, 30))
+    # 17/12 (thứ Năm) – 21/12 (thứ Hai): bỏ thứ Bảy, Chủ nhật; 30/12 – 05/01: chỉ tính phần tháng 12
+    don = _ghi_don(don_tam, ("nghi_phep", "2026-12-17", "2026-12-21", "", "da_duyet"),
+                   ("nghi_khong_luong", "2026-12-30", "2027-01-05", "", "da_duyet"))
+    bang = cc.bang_cong(cc.doc_luot(duong_dan[1]), "2026-12", don=don)
+    assert [(d[0], d[8]) for d in bang] == [
+        ("16/12/2026", ""), ("17/12/2026", "Nghỉ phép (đã duyệt)"), ("18/12/2026", "Nghỉ phép (đã duyệt)"),
+        ("21/12/2026", "Nghỉ phép (đã duyệt)"), ("30/12/2026", "Nghỉ không lương (đã duyệt)"),
+        ("31/12/2026", "Nghỉ không lương (đã duyệt)")]
+    assert bang[1][2] == "Nguyễn Văn A" and bang[1][3:8] == ["", "", "", "", ""]
+    assert cc.tong_hop(bang) == [["NV001", "Nguyễn Văn A", 1, 8.0, 0, 0, 0, 3, 2]]
+    # Lọc theo mã: người khác không thấy ngày nghỉ của NV001
+    assert cc.bang_cong(cc.doc_luot(duong_dan[1]), "2026-12", "NV002", don) == []
+
+
+def test_lich_su_va_thong_ke_nhac_ngay_nghi(duong_dan, don_tam):
+    nv, log = duong_dan
+    _cham(duong_dan, "vao", _luc(15, 9, 40))
+    _ghi_don(don_tam, ("den_muon", "2026-12-15", "2026-12-15", "09:30", "da_duyet"),
+             ("nghi_phep", "2026-12-17", "2026-12-18", "", "da_duyet"))
+    ok, tb, _ = cc.lich_su("NV001", "1234", "2026-12", nv, log)
+    assert ok and "đi muộn 1 lần" in tb and "nghỉ phép 2 ngày" in tb
+    tl = cc.thong_ke_thang("NV001", "thang nay toi di muon may lan", log, _luc(20, 9), nv)
+    assert "1 lần" in tl and "10 phút" in tl and "nghỉ phép 2 ngày" in tl
+
+
+def test_trang_thai_hom_nay_khi_nghi_hoac_xin_den_muon(duong_dan, don_tam):
+    nv, log = duong_dan
+    _ghi_don(don_tam, ("nghi_phep", "2026-12-17", "2026-12-17", "", "da_duyet"),
+             ("den_muon", "2026-12-18", "2026-12-18", "09:30", "da_duyet"))
+    tl = cc.trang_thai_hom_nay("NV001", log, _luc(17, 10), nv)
+    assert "nghỉ phép" in tl and "không cần chấm công" in tl
+    _cham(duong_dan, "vao", _luc(18, 9, 25))
+    tl = cc.trang_thai_hom_nay("NV001", log, _luc(18, 10), nv)
+    assert "09:25" in tl and "muộn" not in tl.split("đã có đơn")[0] and "xin đến muộn" in tl

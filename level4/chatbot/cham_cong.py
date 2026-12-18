@@ -5,6 +5,8 @@
 - Lượt chấm: `logs/cham_cong.csv` (ma, ten, loai = vao/ra, thoi_gian ISO giờ Việt Nam), chỉ ghi thêm.
 - Bảng công tính theo giờ chuẩn trong config (8:30–17:30, nghỉ trưa 12:00–13:00): giờ vào là lượt vào
   đầu tiên trong ngày, giờ ra là lượt tan ca cuối cùng; số giờ làm đã trừ phần trùng giờ nghỉ trưa.
+- Đơn đã duyệt ở tab Xin nghỉ (xin_nghi.py) được đưa vào bảng công: xin đến muộn thì đi muộn tính từ giờ đã xin,
+  ngày nghỉ phép / nghỉ không lương có dòng ghi chú riêng và được đếm ở bảng tổng hợp.
 - Nhập sai PIN `SAI_TOI_DA` lần liên tiếp thì mã đó bị khóa `KHOA_GIAY` giây (chống đoán PIN).
 Không hỗ trợ ca qua đêm (vào và ra phải cùng một ngày).
 """
@@ -29,7 +31,10 @@ COT_LOG = ["ma", "ten", "loai", "thoi_gian"]
 COT_BANG = ["Ngày", "Mã NV", "Họ tên", "Giờ vào", "Giờ ra", "Số giờ làm",
             "Đi muộn (phút)", "Về sớm (phút)", "Ghi chú"]
 COT_TONG_HOP = ["Mã NV", "Họ tên", "Số ngày công", "Tổng giờ làm",
-                "Số lần đi muộn", "Số lần về sớm", "Số ngày chưa tan ca"]
+                "Số lần đi muộn", "Số lần về sớm", "Số ngày chưa tan ca",
+                "Ngày nghỉ phép", "Ngày nghỉ không lương"]
+# Ghi chú trong bảng công cho ngày có đơn nghỉ đã duyệt (xin_nghi.py); tong_hop đếm theo các ghi chú này
+GHI_CHU_NGHI = {"nghi_phep": "Nghỉ phép (đã duyệt)", "nghi_khong_luong": "Nghỉ không lương (đã duyệt)"}
 COT_NHAN_VIEN = ["Mã NV", "Họ tên"]
 MA_HOP_LE = re.compile(r"^[A-Z0-9_-]{2,20}$")
 PIN_HOP_LE = re.compile(r"^\d{4,6}$")
@@ -228,8 +233,39 @@ def thang_nay() -> str:
     return f"{datetime.now(config.GIO_VN):%Y-%m}"
 
 
-def bang_cong(luot: list[dict], thang: str | None = None, ma: str | None = None) -> list[list]:
-    """Mỗi dòng một (ngày, nhân viên), theo cột COT_BANG, sắp theo ngày rồi mã. `thang` dạng YYYY-MM."""
+def don_da_duyet(path: Path = config.XIN_NGHI_PATH) -> list[dict]:
+    """Các đơn xin nghỉ đã được duyệt (đọc logs/xin_nghi.json)."""
+    from xin_nghi import doc_don  # import muộn: xin_nghi.py import cham_cong
+
+    return [d for d in doc_don(path) if d["trang_thai"] == "da_duyet"]
+
+
+def _ap_don(don: list[dict], thang: str | None, ma: str | None):
+    """Từ các đơn đã duyệt: {(ngày, mã): (loại nghỉ, tên)} và {(ngày, mã): giờ được phép đến}."""
+    nghi: dict[tuple[date, str], tuple[str, str]] = {}
+    den_muon: dict[tuple[date, str], object] = {}
+    for d in don:
+        if d.get("trang_thai", "da_duyet") != "da_duyet" or (ma and d["ma"] != ma):
+            continue
+        tu, den = date.fromisoformat(d["tu_ngay"]), date.fromisoformat(d["den_ngay"])
+        for i in range((den - tu).days + 1):
+            ngay = tu + timedelta(days=i)
+            if ngay.weekday() >= 5 or (thang and f"{ngay:%Y-%m}" != thang):
+                continue
+            if d["loai"] == "den_muon":
+                den_muon[(ngay, d["ma"])] = datetime.strptime(d["gio_den"], "%H:%M").time()
+            elif d["loai"] in GHI_CHU_NGHI:
+                nghi[(ngay, d["ma"])] = (d["loai"], d["ten"])
+    return nghi, den_muon
+
+
+def bang_cong(luot: list[dict], thang: str | None = None, ma: str | None = None,
+              don: list[dict] | None = None) -> list[list]:
+    """Mỗi dòng một (ngày, nhân viên), theo cột COT_BANG, sắp theo ngày rồi mã. `thang` dạng YYYY-MM.
+
+    `don`: đơn xin nghỉ đã duyệt (`don_da_duyet()`). Ngày xin đến muộn: đi muộn tính từ giờ đã xin.
+    Ngày nghỉ phép / nghỉ không lương (thứ Hai – thứ Sáu): có dòng riêng dù không chấm công.
+    """
     ma = chuan_hoa_ma(ma) if ma else None
     nhom: dict[tuple[date, str], dict] = defaultdict(lambda: {"vao": [], "ra": [], "ten": ""})
     for r in luot:
@@ -240,26 +276,39 @@ def bang_cong(luot: list[dict], thang: str | None = None, ma: str | None = None)
         g = nhom[(r["luc"].date(), r["ma"])]
         g[r["loai"]].append(r["luc"])
         g["ten"] = r["ten"]
+    nghi, den_muon = _ap_don(don or [], thang, ma)
+    for khoa, (_, ten) in nghi.items():
+        nhom[khoa]["ten"] = nhom[khoa]["ten"] or ten
     dong = []
     for (ngay, m), g in sorted(nhom.items()):
         vao = min(g["vao"]) if g["vao"] else None
         ra = max((x for x in g["ra"] if vao is None or x >= vao), default=None)
-        muon = max(0, _phut(vao) - _phut(config.GIO_VAO_CA)) if vao else ""
+        gio_duoc_den = den_muon.get((ngay, m), config.GIO_VAO_CA)
+        muon = max(0, _phut(vao) - _phut(gio_duoc_den)) if vao else ""
         som = max(0, _phut(config.GIO_TAN_CA) - _phut(ra)) if ra else ""
         so_gio = round(_so_phut_lam(vao, ra) / 60, 2) if vao and ra else ""
-        ghi_chu = "Chưa tan ca" if vao and not ra else ("Thiếu giờ vào" if not vao else "")
+        ghi_chu = []
+        if (ngay, m) in nghi:
+            ghi_chu.append(GHI_CHU_NGHI[nghi[(ngay, m)][0]])
+        elif not vao:
+            ghi_chu.append("Thiếu giờ vào")
+        if vao and not ra:
+            ghi_chu.append("Chưa tan ca")
+        if (ngay, m) in den_muon:
+            ghi_chu.append(f"Xin đến muộn đến {gio_duoc_den:%H:%M} (đã duyệt)")
         if ngay.weekday() >= 5:
-            ghi_chu = (ghi_chu + "; " if ghi_chu else "") + "Cuối tuần"
+            ghi_chu.append("Cuối tuần")
         dong.append([f"{ngay:%d/%m/%Y}", m, g["ten"], f"{vao:%H:%M}" if vao else "",
-                     f"{ra:%H:%M}" if ra else "", so_gio, muon, som, ghi_chu])
+                     f"{ra:%H:%M}" if ra else "", so_gio, muon, som, "; ".join(ghi_chu)])
     return dong
 
 
 def tong_hop(bang: list[list]) -> list[list]:
     """Gộp bảng công theo nhân viên, theo cột COT_TONG_HOP."""
     tong: dict[str, dict] = {}
-    for _, m, ten, vao, ra, so_gio, muon, som, _ in bang:
-        t = tong.setdefault(m, {"ten": ten, "ngay": 0, "gio": 0.0, "muon": 0, "som": 0, "chua_ra": 0})
+    for _, m, ten, vao, ra, so_gio, muon, som, ghi_chu in bang:
+        t = tong.setdefault(m, {"ten": ten, "ngay": 0, "gio": 0.0, "muon": 0, "som": 0, "chua_ra": 0,
+                                "nghi_phep": 0, "nghi_khong_luong": 0})
         if vao:
             t["ngay"] += 1
         if so_gio != "":
@@ -267,23 +316,31 @@ def tong_hop(bang: list[list]) -> list[list]:
         t["muon"] += bool(muon)
         t["som"] += bool(som)
         t["chua_ra"] += bool(vao and not ra)
-    return [[m, t["ten"], t["ngay"], round(t["gio"], 2), t["muon"], t["som"], t["chua_ra"]]
-            for m, t in sorted(tong.items())]
+        for loai, nhan in GHI_CHU_NGHI.items():
+            t[loai] += nhan in ghi_chu
+    return [[m, t["ten"], t["ngay"], round(t["gio"], 2), t["muon"], t["som"], t["chua_ra"],
+             t["nghi_phep"], t["nghi_khong_luong"]] for m, t in sorted(tong.items())]
+
+
+def _tom_tat_nghi(t: list) -> str:
+    """', nghỉ phép 2 ngày, nghỉ không lương 1 ngày' (bỏ phần bằng 0) từ một dòng tong_hop."""
+    return "".join(f", {ten} {so} ngày" for ten, so in (("nghỉ phép", t[7]), ("nghỉ không lương", t[8])) if so)
 
 
 def lich_su(ma: str, pin: str, thang: str | None = None, nv_path: Path = config.NHAN_VIEN_PATH,
-            log_path: Path = config.CHAM_CONG_LOG) -> tuple[bool, str, list[list]]:
+            log_path: Path = config.CHAM_CONG_LOG,
+            don_path: Path = config.XIN_NGHI_PATH) -> tuple[bool, str, list[list]]:
     """Bảng công của chính nhân viên trong tháng (mặc định tháng này), cần đúng mã + PIN."""
     nv, loi = xac_thuc(ma, pin, nv_path)
     if nv is None:
         return False, loi, []
     thang = thang or thang_nay()
-    bang = bang_cong(doc_luot(log_path), thang, nv["ma"])
+    bang = bang_cong(doc_luot(log_path), thang, nv["ma"], don_da_duyet(don_path))
     if not bang:
         return True, f"{nv['ten']} chưa có lượt chấm công nào trong tháng {thang}.", []
     t = tong_hop(bang)[0]
     return True, (f"**{nv['ten']}** – tháng {thang}: {t[2]} ngày công, {t[3]} giờ làm, "
-                  f"đi muộn {t[4]} lần, về sớm {t[5]} lần."), bang
+                  f"đi muộn {t[4]} lần, về sớm {t[5]} lần{_tom_tat_nghi(t)}."), bang
 
 
 def xuat_excel(bang: list[list], tong: list[list], path: Path) -> Path:
@@ -327,20 +384,24 @@ def la_cau_tra_cuu(text_khong_dau: str) -> bool:
 
 
 def trang_thai_hom_nay(ma: str, log_path: Path = config.CHAM_CONG_LOG, luc: datetime | None = None,
-                       nv_path: Path = config.NHAN_VIEN_PATH) -> str:
+                       nv_path: Path = config.NHAN_VIEN_PATH, don_path: Path = config.XIN_NGHI_PATH) -> str:
     """Câu trả lời cho "hôm nay tôi chấm công chưa" của nhân viên `ma`."""
     luc = luc or datetime.now(config.GIO_VN)
     ma = chuan_hoa_ma(ma)
     ngay = f"{config.THU[luc.weekday()]} {luc:%d/%m/%Y}"
     hom_nay = [r for r in doc_luot(log_path) if r["luc"].date() == luc.date()]
-    bang = bang_cong(hom_nay, ma=ma)
+    bang = [d for d in bang_cong(hom_nay, f"{luc:%Y-%m}", ma, don_da_duyet(don_path)) if d[0] == f"{luc:%d/%m/%Y}"]
     ten = bang[0][2] if bang else doc_nhan_vien(nv_path).get(ma, {}).get("ten", ma)
+    nghi = next((n for n in GHI_CHU_NGHI.values() if bang and n in bang[0][8]), None)
+    if nghi and not bang[0][3]:
+        return f"Hôm nay ({ngay}) **{ten}** có đơn **{nghi[:nghi.index(' (')].lower()}** đã được duyệt, không cần chấm công."
     if not bang or not bang[0][3]:
         return (f"Hôm nay ({ngay}) **{ten}** chưa chấm công vào ca. "
                 "Bạn mở tab **🕘 Chấm công** và bấm **Vào ca** nhé.")
     _, _, _, vao, ra, so_gio, muon, som, _ = bang[0]
     tb = f"Rồi nhé! Hôm nay ({ngay}) **{ten}** đã vào ca lúc **{vao}**"
     tb += f" (muộn {muon} phút)" if muon else ""
+    tb += " – đã có đơn xin đến muộn được duyệt" if "Xin đến muộn" in bang[0][8] else ""
     if not ra:
         return tb + ", chưa tan ca. Nhớ bấm **Tan ca** trước khi về nhé."
     return tb + (f" và tan ca lúc **{ra}**" + (f" (sớm {som} phút)" if som else "")
@@ -373,7 +434,8 @@ def la_cau_thong_ke(text_khong_dau: str) -> bool:
 
 
 def thong_ke_thang(ma: str, text_khong_dau: str, log_path: Path = config.CHAM_CONG_LOG,
-                   luc: datetime | None = None, nv_path: Path = config.NHAN_VIEN_PATH) -> str:
+                   luc: datetime | None = None, nv_path: Path = config.NHAN_VIEN_PATH,
+                   don_path: Path = config.XIN_NGHI_PATH) -> str:
     """Trả lời câu hỏi thống kê tháng này (hoặc "tháng trước") của nhân viên `ma`."""
     luc = luc or datetime.now(config.GIO_VN)
     if re.search(r"(?<!\w)thang truoc(?!\w)", text_khong_dau):
@@ -382,13 +444,14 @@ def thong_ke_thang(ma: str, text_khong_dau: str, log_path: Path = config.CHAM_CO
     else:
         ten_thang = f"Tháng này ({luc:%m/%Y})"
     ma = chuan_hoa_ma(ma)
-    bang = bang_cong(doc_luot(log_path), f"{luc:%Y-%m}", ma)
+    bang = bang_cong(doc_luot(log_path), f"{luc:%Y-%m}", ma, don_da_duyet(don_path))
     ten = bang[0][2] if bang else doc_nhan_vien(nv_path).get(ma, {}).get("ten", ma)
     if not bang:
         return f"{ten_thang} **{ten}** chưa có lượt chấm công nào."
-    _, _, ngay_cong, tong_gio, so_muon, so_som, _ = tong_hop(bang)[0]
+    t = tong_hop(bang)[0]
+    _, _, ngay_cong, tong_gio, so_muon, so_som = t[:6]
     tom_tat = (f"Cả tháng: {ngay_cong} ngày công, {tong_gio:g} giờ làm, "
-               f"đi muộn {so_muon} lần, về sớm {so_som} lần.")
+               f"đi muộn {so_muon} lần, về sớm {so_som} lần{_tom_tat_nghi(t)}.")
 
     def liet_ke(cot: int) -> str:
         ngay = [f"{d[0][:5]} ({d[cot]} phút)" for d in bang if d[cot]]

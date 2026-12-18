@@ -1,4 +1,7 @@
-"""Đọc data/intents.json, kiểm tra dữ liệu và chia train/test 80/20 có stratify.
+"""Đọc data/intents.json, kiểm tra dữ liệu và chia train/test 80/20 có stratify, theo nhóm câu.
+
+Câu có dấu và câu không dấu cùng nội dung ("Tạm biệt" / "tam biet") là một nhóm và luôn nằm cùng một phía
+(train hoặc test, và cùng một fold khi CV), để điểm test / CV không cao giả vì model đã thấy bản kia.
 
 Chạy: docker compose run --rm dev python dataset.py  (in thống kê dữ liệu và kết quả chia tập)
 """
@@ -9,10 +12,10 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 
 import config
-from preprocess import normalize
+from preprocess import normalize, normalize_no_accents
 
 
 @dataclass
@@ -87,11 +90,24 @@ def split_data(
     test_size: float = config.TEST_SIZE,
     seed: int = config.SEED,
 ) -> Split:
-    """Chia train/test có stratify: tỷ lệ mỗi intent trong test giống trong train."""
-    x_train, x_test, y_train, y_test = train_test_split(
-        texts, labels, test_size=test_size, stratify=labels, random_state=seed
-    )
-    return Split(list(x_train), list(x_test), list(y_train), list(y_test))
+    """Chia train/test có stratify (tỷ lệ mỗi intent gần như nhau) và theo nhóm câu (xem `nhom_cau`)."""
+    idx_tr, idx_te = chia_theo_nhom(texts, labels, test_size, seed)
+    return Split([texts[i] for i in idx_tr], [texts[i] for i in idx_te],
+                 [labels[i] for i in idx_tr], [labels[i] for i in idx_te])
+
+
+def nhom_cau(texts: list[str]) -> list[str]:
+    """Mã nhóm của từng câu: chuỗi đã bỏ dấu, nên câu có dấu và không dấu cùng nội dung chung một nhóm."""
+    return [normalize_no_accents(t) for t in texts]
+
+
+def chia_theo_nhom(texts: list[str], labels: list[str], test_size: float, seed: int) -> tuple[list[int], list[int]]:
+    """Chỉ số (train, test). Lấy fold đầu của StratifiedGroupKFold với số fold = 1 / test_size (0.2 -> 5),
+    nên tập test khoảng `test_size`, có đủ mọi intent và không nhóm câu nào nằm ở cả hai phía."""
+    k = max(2, round(1 / test_size))
+    cv = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=seed)
+    idx_tr, idx_te = next(cv.split(texts, labels, groups=nhom_cau(texts)))
+    return [int(i) for i in idx_tr], [int(i) for i in idx_te]
 
 
 def load_oos(path: Path = config.OOS_PATH) -> list[str]:

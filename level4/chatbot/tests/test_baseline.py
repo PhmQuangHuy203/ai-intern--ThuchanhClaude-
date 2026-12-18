@@ -89,3 +89,26 @@ def test_cross_val_proba_khong_du_doan_cau_da_hoc():
     oof = ev.cross_val_proba(lambda: build_pipeline("char"), X, Y, labels, folds=4, seed=0)
     assert oof.shape == (len(X), 2)
     assert np.allclose(oof.sum(axis=1), 1.0)  # mọi câu đều được dự đoán đúng một lần
+
+
+def test_cross_val_proba_chia_fold_theo_nhom_cau():
+    """Bản có dấu / không dấu của cùng một câu luôn cùng fold: model dự đoán câu này chưa thấy bản kia."""
+    import evaluate as ev2
+    from dataset import nhom_cau
+
+    da_thay = []
+
+    class ModelGhi:
+        def fit(self, x, y):
+            da_thay.append(set(nhom_cau(x)))
+            self.classes_ = sorted(set(y))
+            return self
+
+        def predict_proba(self, x):
+            assert not set(nhom_cau(x)) & da_thay[-1]
+            return np.full((len(x), len(self.classes_)), 1 / len(self.classes_))
+
+    X = ["Tạm biệt", "tam biet", "xin chào", "xin chao", "wifi", "pass wifi", "giờ làm", "gio lam"] * 1
+    Y = ["a", "a", "b", "b", "a", "a", "b", "b"]
+    ev2.cross_val_proba(ModelGhi, X, Y, ["a", "b"], folds=2, seed=0)
+    assert len(da_thay) == 2

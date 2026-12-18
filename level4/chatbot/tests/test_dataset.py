@@ -1,9 +1,8 @@
 """Test cho dataset.py: dữ liệu thật đạt yêu cầu đề bài và cách chia tập đúng."""
-import math
 from collections import Counter
 
 import config
-from dataset import load_intents, load_oos, split_data, to_xy, validate_intents
+from dataset import load_intents, load_oos, nhom_cau, split_data, to_xy, validate_intents
 from preprocess import normalize, remove_accents
 
 
@@ -69,13 +68,29 @@ def test_to_xy_bo_cau_trung_sau_chuan_hoa():
 def test_split_80_20_co_stratify():
     texts, labels = to_xy(load_intents())
     sp = split_data(texts, labels)
-    # scikit-learn làm tròn LÊN kích thước tập test (216 * 0.2 = 43.2 -> 44)
-    assert len(sp.x_test) == math.ceil(len(texts) * 0.2)
+    # Chia theo nhóm nên kích thước test chỉ xấp xỉ 20% (nhóm 2 câu không bị cắt đôi)
+    assert abs(len(sp.x_test) - len(texts) * 0.2) <= len(texts) * 0.03
+    assert sorted(sp.x_train + sp.x_test) == sorted(texts)
     dem_test = Counter(sp.y_test)
-    # Intent nào cũng có mặt trong tập test
+    # Intent nào cũng có mặt trong tập test, số câu test mỗi intent gần như nhau
     assert set(dem_test) == set(labels)
-    # Stratify: số câu test mỗi intent chênh nhau không quá 1
-    assert max(dem_test.values()) - min(dem_test.values()) <= 1
+    assert max(dem_test.values()) - min(dem_test.values()) <= 2
+
+
+def test_split_khong_tach_cau_co_dau_va_khong_dau():
+    texts, labels = to_xy(load_intents())
+    sp = split_data(texts, labels)
+    assert not set(nhom_cau(sp.x_train)) & set(nhom_cau(sp.x_test))
+
+
+def test_split_co_dinh_theo_seed():
+    texts, labels = to_xy(load_intents())
+    assert split_data(texts, labels, seed=1).x_test == split_data(texts, labels, seed=1).x_test
+    assert split_data(texts, labels, seed=1).x_test != split_data(texts, labels, seed=2).x_test
+
+
+def test_nhom_cau_gom_ban_co_dau_va_khong_dau():
+    assert nhom_cau(["Tạm biệt!", "tam biet", "Bye bot"]) == ["tam biet", "tam biet", "bye bot"]
 
 
 def test_split_khong_trung_cau_giua_train_va_test():

@@ -70,7 +70,7 @@ Chạy ngày 2026-12-14. Subagent chỉ đọc code, không chạy lệnh.
 
 | # | Mức | Vị trí | Rủi ro | Đề xuất | Trạng thái |
 |---|---|---|---|---|---|
-| 1 | Trung bình | `dataset.py:67` | Bỏ trùng theo `normalize` (giữ dấu), nên cặp câu có dấu/không dấu ("Ngày nào công ty trả lương?" / "ngay nao tra luong") có thể rơi vào hai phía train/test, làm điểm test và CV lạc quan, nhất là với `char_noaccent` | Bỏ trùng theo `normalize_no_accents`, hoặc gom nhóm và chia bằng `StratifiedGroupKFold` / `GroupShuffleSplit` | Chưa xử lý |
+| 1 | Trung bình | `dataset.py:67` | Bỏ trùng theo `normalize` (giữ dấu), nên cặp câu có dấu/không dấu ("Ngày nào công ty trả lương?" / "ngay nao tra luong") có thể rơi vào hai phía train/test, làm điểm test và CV lạc quan, nhất là với `char_noaccent` | Bỏ trùng theo `normalize_no_accents`, hoặc gom nhóm và chia bằng `StratifiedGroupKFold` / `GroupShuffleSplit` | Đã sửa 2026-12-18: nhóm = câu bỏ dấu (`dataset.nhom_cau`), chia train/test, CV, validation bằng `StratifiedGroupKFold` |
 | 2 | Trung bình | `train.py:111-114` | `oos.txt` vừa chọn ngưỡng vừa báo cáo tỷ lệ hỏi lại, nên 83% là con số lạc quan (đã ghi chú trong `MODEL_REPORT.md`) | Tách `oos_tune` / `oos_eval`, bổ sung thêm câu OOS | Đã ghi chú, chưa tách |
 | 3 | Thấp–TB | `train.py:111-112` | Câu hợp lệ dùng xác suất out-of-fold, câu OOS dùng model fit toàn bộ train (tự tin hơn), nên ngưỡng hơi lệch | Lấy xác suất OOS từ các model fold | Chưa xử lý |
 | 4 | Thấp | `train_mlp.py:39` | Vectorizer của MLP cố định theo CV của baseline trên cùng các fold, CV của MLP hơi lạc quan | Ghi chú, hoặc đưa vectorizer vào lưới cấu hình | Chưa xử lý |

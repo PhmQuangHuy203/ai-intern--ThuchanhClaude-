@@ -23,16 +23,24 @@
         "xin nghi phep the nao",
         "phep nam con lai xem o dau",
         "e muốn off 1 hôm thì làm sao",
-        "đơn xin nghỉ nộp cho ai vậy"
+        "đơn xin nghỉ nộp cho ai vậy",
+        "tôi muốn nghỉ không lương",
+        "xin nghỉ không lương thế nào",
+        "nghi khong luong can lam gi",
+        "nghỉ không lương có cần duyệt không",
+        "đăng ký nghỉ không lương ở đâu"
       ],
       "responses": [
-        "Nhân viên chính thức có 12 ngày phép năm. Bạn tạo đơn trên phần mềm nhân sự, mục Nghỉ phép, và gửi quản lý trực tiếp duyệt.",
-        "Để nghỉ phép, bạn gửi đơn trên phần mềm nhân sự trước ít nhất 3 ngày làm việc. Số ngày phép còn lại xem ở mục Hồ sơ của tôi."
+        "Nhân viên chính thức có 12 ngày phép năm. Bạn xin nghỉ ngay trên trợ lý nội bộ: mở tab 📝 Xin nghỉ, nhập mã nhân viên + PIN, chọn Nghỉ phép, điền ngày và lý do rồi bấm Gửi đơn để quản lý duyệt.",
+        "Để nghỉ phép, bạn gửi đơn ở tab 📝 Xin nghỉ trước ít nhất 3 ngày làm việc. Bấm \"Xem đơn của tôi\" để xem đơn đã được duyệt chưa và số ngày phép còn lại."
       ],
       "followups": {
         "ốm": "Nghỉ ốm từ 2 ngày trở lên cần nộp giấy xác nhận của cơ sở y tế cho phòng Nhân sự.",
         "cộng dồn": "Phép năm chưa dùng được chuyển sang quý 1 năm sau, quá hạn sẽ không được tính nữa.",
-        "thử việc": "Trong thời gian thử việc chưa có phép năm, bạn có thể nghỉ không lương khi quản lý đồng ý."
+        "thử việc": "Trong thời gian thử việc chưa có phép năm, bạn có thể chọn Nghỉ không lương ở tab 📝 Xin nghỉ; đơn cần quản lý duyệt.",
+        "không lương": "Bạn chọn Nghỉ không lương ở tab 📝 Xin nghỉ, điền ngày và lý do rồi gửi đơn. Ngày nghỉ không lương không trừ vào phép năm.",
+        "còn lại": "Bạn mở tab 📝 Xin nghỉ, nhập mã nhân viên + PIN rồi bấm \"Xem đơn của tôi\" để xem số ngày phép còn lại trong năm.",
+        "hủy": "Đơn còn chờ duyệt thì bạn tự hủy được ở tab 📝 Xin nghỉ: nhập mã nhân viên + PIN, ghi mã đơn rồi bấm Hủy đơn. Đơn đã duyệt muốn hủy thì báo quản lý."
       }
     },
     {
@@ -89,7 +97,12 @@
         "nghỉ trưa mấy tiếng",
         "lịch đi làm từ thứ mấy đến thứ mấy",
         "còn thứ Bảy thì sao?",
-        "Thứ bảy có phải đi làm không"
+        "Thứ bảy có phải đi làm không",
+        "mai tôi đến muộn được không",
+        "xin đến muộn thế nào",
+        "muốn đến muộn 1 tiếng thì làm sao",
+        "xin den muon o dau",
+        "sáng mai em có việc phải đến muộn"
       ],
       "responses": [
         "Công ty làm việc từ thứ Hai đến thứ Sáu, sáng 8:30–12:00, chiều 13:00–17:30. Nghỉ trưa 1 tiếng.",
@@ -98,7 +111,8 @@
       "followups": {
         "thứ bảy": "Thứ Bảy công ty nghỉ, trừ khi bộ phận có lịch trực hoặc làm thêm giờ được duyệt.",
         "chủ nhật": "Chủ nhật công ty nghỉ. Làm việc ngày Chủ nhật được tính là làm thêm giờ.",
-        "trưa": "Giờ nghỉ trưa từ 12:00 đến 13:00."
+        "trưa": "Giờ nghỉ trưa từ 12:00 đến 13:00.",
+        "đến muộn": "Nếu cần đến muộn, bạn gửi đơn Xin đến muộn ở tab 📝 Xin nghỉ (ghi ngày và giờ dự kiến đến). Đơn được duyệt thì bảng công tính đi muộn từ giờ đã xin."
       },
       "qa": [
         {
@@ -177,7 +191,12 @@
         "quẹt thẻ ở đâu ạ",
         "công ty có app chấm công không? ",
         "bảng công bị thiếu 1 ngày",
-        "chấm vân tay hay quét mặt vậy"
+        "chấm vân tay hay quét mặt vậy",
+        "đi muộn thì sao",
+        "đi muộn có bị ghi lại không",
+        "hôm nay tôi lỡ đi muộn",
+        "di muon co sao khong",
+        "đến muộn bảng công có ghi không"
       ],
       "responses": [
         "Bạn chấm công ngay trên trợ lý nội bộ: mở tab 🕘 Chấm công, nhập mã nhân viên và mã PIN, bấm Vào ca khi đến và Tan ca khi về. Bấm \"Xem bảng công tháng này\" để xem lại giờ vào, giờ ra của mình.",
@@ -188,7 +207,7 @@
         "quên": "Nếu quên chấm công, bạn tạo đơn giải trình công trên phần mềm nhân sự trong vòng 3 ngày để quản lý xác nhận. Lần sau có thể hỏi mình \"hôm nay tôi chấm công chưa?\" để kiểm tra.",
         "công tác": "Ngày đi công tác bạn tạo đơn Công tác trên phần mềm nhân sự, không cần chấm công trong tab Chấm công.",
         "điện thoại": "Bạn chấm công được trên cả điện thoại: mở trang trợ lý nội bộ, vào tab 🕘 Chấm công, nhập mã nhân viên và mã PIN.",
-        "đi muộn": "Giờ vào ca chuẩn là 8:30, tan ca 17:30. Tab Chấm công tự ghi số phút đi muộn, về sớm vào bảng công của bạn."
+        "đi muộn": "Giờ vào ca chuẩn là 8:30, tan ca 17:30. Tab Chấm công tự ghi số phút đi muộn, về sớm vào bảng công của bạn. Biết trước sẽ đến muộn thì gửi đơn Xin đến muộn ở tab 📝 Xin nghỉ."
       }
     },
     {

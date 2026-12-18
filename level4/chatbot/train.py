@@ -1,7 +1,7 @@
 """Entrypoint train: chạy baseline + các cấu hình MLP, chọn model, chọn ngưỡng, sinh báo cáo.
 
 Quy trình (đúng quy tắc trong CLAUDE.md, tập test KHÔNG dùng để chọn gì cả):
-1. Chia train/test 80/20 có stratify (dataset.py).
+1. Chia train/test 80/20 có stratify, theo nhóm câu có dấu / không dấu (dataset.py).
 2. Mỗi ứng viên (baseline_<vectorizer>, mlp_<cấu hình>):
    - CV 5-fold trên train -> xác suất out-of-fold -> macro-F1 CV (dùng để chọn model);
    - fit trên toàn bộ train -> đo trên test (chỉ để báo cáo), vẽ confusion matrix;
@@ -21,11 +21,10 @@ from datetime import datetime
 
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.model_selection import train_test_split
 
 import config
 import evaluate as ev
-from dataset import load_intents, load_oos, split_data, to_xy
+from dataset import chia_theo_nhom, load_intents, load_oos, split_data, to_xy
 from train_baseline import C, KINDS, build_pipeline, save_baseline
 from train_mlp import CONFIGS, MLPClassifier
 
@@ -48,10 +47,10 @@ def candidates() -> list[dict]:
 
 
 def loss_curve(cfg, x_train, y_train) -> dict:
-    """Fit MLP trên 80% train, ghi loss train/validation mỗi epoch (validation = 20% train còn lại)."""
-    x_tr, x_va, y_tr, y_va = train_test_split(
-        x_train, y_train, test_size=VAL_SIZE, stratify=y_train, random_state=config.SEED
-    )
+    """Fit MLP trên 80% train, ghi loss train/validation mỗi epoch (validation = 20% train còn lại, chia theo nhóm câu)."""
+    idx_tr, idx_va = chia_theo_nhom(x_train, y_train, VAL_SIZE, config.SEED)
+    x_tr, y_tr = [x_train[i] for i in idx_tr], [y_train[i] for i in idx_tr]
+    x_va, y_va = [x_train[i] for i in idx_va], [y_train[i] for i in idx_va]
     h = MLPClassifier(cfg).fit(x_tr, y_tr, x_va, y_va).history
     best_epoch = int(np.argmin(h["val_loss"])) + 1
     return {
@@ -174,7 +173,7 @@ def write_model_report(rows, best, best_baseline, best_mlp, bang, threshold, fin
     a(f"Sinh tự động bởi `train.py` lúc {datetime.now():%Y-%m-%d %H:%M}. Seed = {config.SEED}.\n")
     a("## Dữ liệu và cách đánh giá\n")
     a(f"- {len(labels)} intent, {n_train + n_test} câu mẫu (đã bỏ trùng), chia **train {n_train} / test {n_test}** "
-      f"(80/20, stratify). {n_oos} câu ngoài phạm vi (`data/oos.txt`) không dùng để train.")
+      f"(80/20, stratify, câu có dấu và không dấu cùng nội dung luôn chung một phía). {n_oos} câu ngoài phạm vi (`data/oos.txt`) không dùng để train.")
     a(f"- **Chọn model** bằng macro-F1 trên dự đoán out-of-fold của CV {config.CV_FOLDS}-fold **trong tập train**.")
     a("- **Chọn ngưỡng hỏi lại** bằng xác suất out-of-fold (train) và `oos.txt`.")
     a("- **Tập test chỉ dùng để báo cáo**, không dùng để chọn model, cấu hình hay ngưỡng.\n")

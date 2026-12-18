@@ -280,7 +280,7 @@ def _tinh_bang(thang: str, ma: str):
     thang = (thang or "").strip() or cc.thang_nay()
     if not cc.THANG_HOP_LE.match(thang):
         return None, None, "Tháng phải có dạng YYYY-MM, ví dụ 2026-12."
-    bang = cc.bang_cong(cc.doc_luot(), thang, (ma or "").strip() or None)
+    bang = cc.bang_cong(cc.doc_luot(), thang, (ma or "").strip() or None, cc.don_da_duyet())
     return bang, cc.tong_hop(bang), f"Tháng {thang}: {len(bang)} dòng chấm công."
 
 

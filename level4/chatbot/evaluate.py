@@ -20,7 +20,9 @@ from sklearn.metrics import (  # noqa: E402
     confusion_matrix,
     f1_score,
 )
-from sklearn.model_selection import StratifiedKFold  # noqa: E402
+from sklearn.model_selection import StratifiedGroupKFold  # noqa: E402
+
+from dataset import nhom_cau  # noqa: E402
 
 
 def evaluate(y_true: list[str], y_pred: list[str], labels: list[str]) -> dict:
@@ -104,15 +106,16 @@ def cross_val_proba(
     folds: int,
     seed: int,
 ) -> np.ndarray:
-    """Xác suất out-of-fold: mỗi câu train được dự đoán bởi model KHÔNG học câu đó.
+    """Xác suất out-of-fold: mỗi câu train được dự đoán bởi model KHÔNG học câu đó (kể cả bản có dấu /
+    không dấu của nó: fold chia theo nhóm câu `dataset.nhom_cau`).
 
     `make_model()` trả về model mới chưa fit, có `fit`, `predict_proba` và `classes_`
     (Pipeline của scikit-learn và MLPClassifier đều thỏa). Cột kết quả theo thứ tự `labels`.
     """
     x_arr, y_arr = np.asarray(x, dtype=object), np.asarray(y)
     oof = np.zeros((len(x), len(labels)))
-    cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
-    for idx_tr, idx_va in cv.split(x_arr, y_arr):
+    cv = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=seed)
+    for idx_tr, idx_va in cv.split(x_arr, y_arr, groups=nhom_cau(list(x))):
         model = make_model().fit(list(x_arr[idx_tr]), list(y_arr[idx_tr]))
         cot = [labels.index(c) for c in model.classes_]
         oof[np.ix_(idx_va, cot)] = model.predict_proba(list(x_arr[idx_va]))
