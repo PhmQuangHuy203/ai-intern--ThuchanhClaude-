@@ -356,7 +356,7 @@
         "gặp nhân sự thì đi đâu"
       ],
       "responses": [
-        "Phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
+        "Phòng Nhân sự ở tầng 18, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
         "Bạn gửi email tới hr@congty.vn hoặc gọi số nội bộ 104. Giấy xác nhận công tác, thu nhập được cấp trong 2 ngày làm việc."
       ],
       "followups": {
@@ -387,14 +387,14 @@
         "tuyen dung lien he the nao"
       ],
       "responses": [
-        "Xin việc bạn liên hệ phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
-        "Bạn gửi CV qua email hr@congty.vn hoặc nộp trực tiếp ở phòng Nhân sự tầng 4 (số nội bộ 104), trong giờ 9:00–11:30 và 14:00–16:30 các ngày làm việc."
+        "Xin việc bạn liên hệ phòng Nhân sự ở tầng 18, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
+        "Bạn gửi CV qua email hr@congty.vn hoặc nộp trực tiếp ở phòng Nhân sự tầng 18 (số nội bộ 104), trong giờ 9:00–11:30 và 14:00–16:30 các ngày làm việc."
       ],
       "followups": {},
       "qa": [
         {
           "cau": "Tôi muốn xin việc thì tới đâu và phương thức liên hệ như thế nào?",
-          "tra_loi": "Xin việc bạn liên hệ phòng Nhân sự ở tầng 4, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc."
+          "tra_loi": "Xin việc bạn liên hệ phòng Nhân sự ở tầng 18, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc."
         }
       ]
     },
