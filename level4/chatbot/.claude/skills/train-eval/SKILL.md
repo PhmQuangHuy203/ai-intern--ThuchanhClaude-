@@ -13,7 +13,7 @@ Làm việc trong thư mục `level4/chatbot`. Mọi lệnh Python chạy trong 
 docker compose run --rm train
 ```
 
-Lệnh chạy khoảng 1 phút. Service `train` dùng code nằm trong image, nên nếu code `.py` vừa được sửa thì chạy `docker compose build` trước. Sửa riêng `data/` thì không cần build lại vì `data/` được mount.
+Lệnh chạy khoảng 2–3 phút. Service `train` dùng code nằm trong image, nên nếu code `.py` vừa được sửa thì chạy `docker compose build` trước. Sửa riêng `data/` thì không cần build lại vì `data/` được mount.
 
 Nếu Docker báo không kết nối được (`failed to connect to the docker API`), dừng lại và nhắc người dùng bật Docker Desktop.
 

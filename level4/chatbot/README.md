@@ -23,7 +23,7 @@ Thử các câu sau:
 
 Đăng nhập tab **Quản trị** bằng mật khẩu `ADMIN_PASSWORD` (mặc định `admin`; đổi bằng file `.env` cạnh `compose.yaml`, ví dụ `ADMIN_PASSWORD=matkhaucuaban`).
 
-Tab **Chat** không còn mục "Dạy bot" để người dùng gửi câu mới. Muốn dạy thêm cách hỏi: thêm câu vào `patterns` (hoặc cặp hỏi–đáp vào `qa`) trong `data/intents.json`, rồi bấm **Train lại và nạp model mới** (khoảng 1 phút).
+Tab **Chat** không còn mục "Dạy bot" để người dùng gửi câu mới. Muốn dạy thêm cách hỏi: thêm câu vào `patterns` (hoặc cặp hỏi–đáp vào `qa`) trong `data/intents.json`, rồi bấm **Train lại và nạp model mới** (khoảng 2–3 phút).
 
 Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa câu trả lời**, chọn chủ đề, chọn câu trả lời (câu chung, câu theo từ khóa hoặc câu đã dạy), sửa rồi bấm **Lưu câu trả lời**. Bot dùng câu mới **ngay, không cần train lại**. Nếu câu trả lời cũ còn nằm ở mục khác, app sẽ nhắc để sửa nốt. Tạo chủ đề mới, thêm hoặc xóa câu trả lời thì vẫn sửa `data/intents.json` bằng tay.
 

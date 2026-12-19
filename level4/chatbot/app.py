@@ -594,7 +594,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             qt_kq = gr.Markdown()
             with gr.Column(visible=False) as khu_qt:
                 with gr.Accordion("🤖 Model", open=False):
-                    gr.Markdown("Train lại mất khoảng 1 phút. Trong lúc train, bot vẫn trả lời bằng model cũ.",
+                    gr.Markdown("Train lại mất khoảng 2–3 phút. Trong lúc train, bot vẫn trả lời bằng model cũ.",
                                 elem_classes=["ghi-chu"])
                     nut_train = gr.Button("Train lại và nạp model mới", variant="primary")
                     log_train = gr.Textbox(label="Kết quả train", lines=14, interactive=False)
