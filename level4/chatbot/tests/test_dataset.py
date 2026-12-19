@@ -72,9 +72,12 @@ def test_split_80_20_co_stratify():
     assert abs(len(sp.x_test) - len(texts) * 0.2) <= len(texts) * 0.03
     assert sorted(sp.x_train + sp.x_test) == sorted(texts)
     dem_test = Counter(sp.y_test)
-    # Intent nào cũng có mặt trong tập test, số câu test mỗi intent gần như nhau
+    # Intent nào cũng có mặt trong tập test, và mỗi intent có khoảng 20% số câu ở tập test
+    # (các intent có số câu khác nhau nên so tỷ lệ, không so số câu tuyệt đối)
     assert set(dem_test) == set(labels)
-    assert max(dem_test.values()) - min(dem_test.values()) <= 2
+    dem_tong = Counter(labels)
+    for tag, so_cau in dem_tong.items():
+        assert abs(dem_test[tag] / so_cau - 0.2) <= 0.08, tag
 
 
 def test_split_khong_tach_cau_co_dau_va_khong_dau():
