@@ -55,7 +55,7 @@ TEN_CHU_DE = {
     "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
     "cham_cong": "chấm công", "bao_hiem": "bảo hiểm", "dong_phuc": "đồng phục", "phong_hop": "phòng họp",
     "tang_ca": "làm thêm giờ", "lien_he_hr": "liên hệ Nhân sự", "tuyen_dung": "tuyển dụng", "gui_xe": "gửi xe",
-    "dia_chi": "địa chỉ công ty", "ho_tro_it": "hỗ trợ IT (máy tính, máy in, email)",
+    "dia_chi": "địa chỉ công ty", "gioi_thieu": "giới thiệu công ty", "ho_tro_it": "hỗ trợ IT (máy tính, máy in, email)",
     "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt", "hoi_tham": "hỏi thăm (thời tiết, ngày giờ, sức khỏe)",
     "phan_nan": "góp ý cho bot",
 }
