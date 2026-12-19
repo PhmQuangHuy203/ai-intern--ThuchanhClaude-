@@ -787,6 +787,40 @@
         "Cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!"
       ],
       "followups": {
+        "tôi mệt": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪",
+        "mình mệt": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪",
+        "mệt quá": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪",
+        "mệt mỏi": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪",
+        "tôi khỏe": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "mình khỏe": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "tôi ổn": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "mình ổn": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "vui quá": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "tôi vui": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!",
+        "buồn": "Ôi, đừng buồn nhé! Ra ngoài hít thở chút không khí, trò chuyện với đồng nghiệp hoặc nghe một bài nhạc yêu thích xem sao. Mọi chuyện rồi sẽ ổn thôi 🌤️",
+        "chán": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄",
+        "áp lực": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪",
+        "căng thẳng": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪",
+        "stress": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪",
+        "đói": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00.",
+        "ăn cơm": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00.",
+        "động viên": "Cố lên nào! Bạn đang làm rất tốt rồi, mỗi ngày tiến thêm một chút là được 💪 Cần gì cứ nhắn mình nhé.",
+        "cố lên": "Cố lên nào! Bạn đang làm rất tốt rồi, mỗi ngày tiến thêm một chút là được 💪 Cần gì cứ nhắn mình nhé.",
+        "cuối tuần vui vẻ": "Cảm ơn bạn! Chúc bạn cuối tuần thật vui, nghỉ ngơi thật tốt để thứ Hai quay lại tràn đầy năng lượng 🎉",
+        "tên": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty.",
+        "bạn là ai": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty.",
+        "người hay máy": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty.",
+        "bạn bao nhiêu tuổi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!",
+        "bạn mấy tuổi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!",
+        "bot bao nhiêu tuổi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!",
+        "bot mấy tuổi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!",
+        "người yêu": "Mình là bot nên chỉ \"yêu\" công việc thôi 😄 Chúc bạn luôn hạnh phúc nhé!",
+        "chuyện cười": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé.",
+        "chuyện gì vui": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé.",
+        "làm được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
+        "biết làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
+        "có thể làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
+        "giúp được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
         "mấy giờ": "Bây giờ là {gio}, {thu} ngày {ngay}.",
         "giờ hiện tại": "Bây giờ là {gio}, {thu} ngày {ngay}.",
         "mấy h": "Bây giờ là {gio}, {thu} ngày {ngay}.",
@@ -799,8 +833,239 @@
         "khỏe": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?",
         "mệt": "Mình là bot nên không biết mệt đâu 😄 Bạn nhớ nghỉ giải lao và uống đủ nước nhé. Cần hỏi gì về công ty cứ nhắn mình.",
         "ổn": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!",
-        "dạo này": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!"
-      }
+        "dạo này": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Bạn cũng giữ gìn sức khỏe nhé!",
+        "thế nào": "Mình vẫn ổn, cảm ơn bạn! Mình luôn sẵn sàng hỗ trợ. Còn bạn, hôm nay làm việc ổn chứ? 😊"
+      },
+      "qa": [
+        {
+          "cau": "Bạn có khỏe không?",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "bạn khỏe không",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "bot có khỏe không",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "Hôm nay bạn thế nào?",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "bot ơi bạn ổn không",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "dạo này bot thế nào",
+          "tra_loi": "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?"
+        },
+        {
+          "cau": "mình khỏe lắm",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "tôi khỏe",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "tôi ổn",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "mình vẫn ổn",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "hôm nay mình vui quá",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "tôi đang rất vui",
+          "tra_loi": "Tuyệt vời! Nghe vậy mình cũng vui lây 😊 Chúc bạn một ngày làm việc thật hiệu quả nhé!"
+        },
+        {
+          "cau": "Tôi mệt quá",
+          "tra_loi": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪"
+        },
+        {
+          "cau": "hôm nay mệt mỏi quá",
+          "tra_loi": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪"
+        },
+        {
+          "cau": "mệt ghê",
+          "tra_loi": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪"
+        },
+        {
+          "cau": "mình mệt lắm",
+          "tra_loi": "Bạn vất vả rồi! Nghỉ tay vài phút, uống cốc nước, vươn vai một chút rồi làm tiếp nhé. Mình luôn ở đây nếu bạn cần hỏi gì 💪"
+        },
+        {
+          "cau": "Hôm nay tôi buồn quá",
+          "tra_loi": "Ôi, đừng buồn nhé! Ra ngoài hít thở chút không khí, trò chuyện với đồng nghiệp hoặc nghe một bài nhạc yêu thích xem sao. Mọi chuyện rồi sẽ ổn thôi 🌤️"
+        },
+        {
+          "cau": "buồn quá",
+          "tra_loi": "Ôi, đừng buồn nhé! Ra ngoài hít thở chút không khí, trò chuyện với đồng nghiệp hoặc nghe một bài nhạc yêu thích xem sao. Mọi chuyện rồi sẽ ổn thôi 🌤️"
+        },
+        {
+          "cau": "buồn ghê",
+          "tra_loi": "Ôi, đừng buồn nhé! Ra ngoài hít thở chút không khí, trò chuyện với đồng nghiệp hoặc nghe một bài nhạc yêu thích xem sao. Mọi chuyện rồi sẽ ổn thôi 🌤️"
+        },
+        {
+          "cau": "mình đang buồn",
+          "tra_loi": "Ôi, đừng buồn nhé! Ra ngoài hít thở chút không khí, trò chuyện với đồng nghiệp hoặc nghe một bài nhạc yêu thích xem sao. Mọi chuyện rồi sẽ ổn thôi 🌤️"
+        },
+        {
+          "cau": "Chán quá",
+          "tra_loi": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄"
+        },
+        {
+          "cau": "chán ghê",
+          "tra_loi": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄"
+        },
+        {
+          "cau": "chán thật",
+          "tra_loi": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄"
+        },
+        {
+          "cau": "buồn chán quá",
+          "tra_loi": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄"
+        },
+        {
+          "cau": "chán thật sự",
+          "tra_loi": "Chán thì nghỉ giải lao 5 phút, đi pha cốc cà phê rồi quay lại nhé ☕ Hoặc hỏi mình vài câu cho đỡ chán cũng được 😄"
+        },
+        {
+          "cau": "Dạo này áp lực quá",
+          "tra_loi": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪"
+        },
+        {
+          "cau": "áp lực công việc quá",
+          "tra_loi": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪"
+        },
+        {
+          "cau": "công việc căng thẳng quá",
+          "tra_loi": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪"
+        },
+        {
+          "cau": "stress quá",
+          "tra_loi": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪"
+        },
+        {
+          "cau": "mình bị stress",
+          "tra_loi": "Việc nhiều thì mình chia nhỏ ra, làm từng phần và nghỉ ngơi xen kẽ nhé. Nếu cần hỗ trợ, bạn cứ trao đổi với quản lý hoặc phòng Nhân sự. Bạn làm tốt lắm rồi! 💪"
+        },
+        {
+          "cau": "tôi đói rồi",
+          "tra_loi": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00."
+        },
+        {
+          "cau": "đói quá",
+          "tra_loi": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00."
+        },
+        {
+          "cau": "bạn ăn cơm chưa",
+          "tra_loi": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00."
+        },
+        {
+          "cau": "bot ăn cơm chưa",
+          "tra_loi": "Mình là bot nên chỉ \"ăn\" dữ liệu thôi 😄 Còn bạn nhớ ăn uống đúng giờ nhé, nghỉ trưa từ 12:00 đến 13:00."
+        },
+        {
+          "cau": "Động viên mình chút đi",
+          "tra_loi": "Cố lên nào! Bạn đang làm rất tốt rồi, mỗi ngày tiến thêm một chút là được 💪 Cần gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "cố lên",
+          "tra_loi": "Cố lên nào! Bạn đang làm rất tốt rồi, mỗi ngày tiến thêm một chút là được 💪 Cần gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "động viên tôi đi",
+          "tra_loi": "Cố lên nào! Bạn đang làm rất tốt rồi, mỗi ngày tiến thêm một chút là được 💪 Cần gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "chúc bạn cuối tuần vui vẻ",
+          "tra_loi": "Cảm ơn bạn! Chúc bạn cuối tuần thật vui, nghỉ ngơi thật tốt để thứ Hai quay lại tràn đầy năng lượng 🎉"
+        },
+        {
+          "cau": "cuối tuần vui vẻ nhé bot",
+          "tra_loi": "Cảm ơn bạn! Chúc bạn cuối tuần thật vui, nghỉ ngơi thật tốt để thứ Hai quay lại tràn đầy năng lượng 🎉"
+        },
+        {
+          "cau": "bạn tên gì",
+          "tra_loi": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty."
+        },
+        {
+          "cau": "bot tên gì vậy",
+          "tra_loi": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty."
+        },
+        {
+          "cau": "Bạn là ai thế?",
+          "tra_loi": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty."
+        },
+        {
+          "cau": "Bạn là người hay máy?",
+          "tra_loi": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty."
+        },
+        {
+          "cau": "bạn là robot à",
+          "tra_loi": "Mình là trợ lý nội bộ (chatbot) của KIOSK AI, bạn cứ gọi mình là Bot nhé 🤖 Mình trả lời các câu hỏi về nghỉ phép, lương, giờ làm, wifi, chấm công… trong công ty."
+        },
+        {
+          "cau": "Bạn bao nhiêu tuổi?",
+          "tra_loi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!"
+        },
+        {
+          "cau": "bot mấy tuổi rồi",
+          "tra_loi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!"
+        },
+        {
+          "cau": "bạn mấy tuổi",
+          "tra_loi": "Mình mới \"ra đời\" cùng dự án KIOSK AI thôi, còn trẻ lắm 😄 Nhưng chuyện trong công ty thì mình nắm khá chắc đấy!"
+        },
+        {
+          "cau": "Bạn có người yêu chưa?",
+          "tra_loi": "Mình là bot nên chỉ \"yêu\" công việc thôi 😄 Chúc bạn luôn hạnh phúc nhé!"
+        },
+        {
+          "cau": "bot có người yêu không",
+          "tra_loi": "Mình là bot nên chỉ \"yêu\" công việc thôi 😄 Chúc bạn luôn hạnh phúc nhé!"
+        },
+        {
+          "cau": "Kể chuyện cười đi",
+          "tra_loi": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé."
+        },
+        {
+          "cau": "kể chuyện gì vui đi bot",
+          "tra_loi": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé."
+        },
+        {
+          "cau": "nói gì vui đi",
+          "tra_loi": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé."
+        },
+        {
+          "cau": "Bạn làm được những gì?",
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+        },
+        {
+          "cau": "bạn làm được gì",
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+        },
+        {
+          "cau": "bot biết làm gì",
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+        },
+        {
+          "cau": "bạn giúp được gì cho tôi",
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+        },
+        {
+          "cau": "bot có thể làm gì",
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+        }
+      ]
     },
     {
       "tag": "ho_tro_it",

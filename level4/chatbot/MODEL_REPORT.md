@@ -1,10 +1,10 @@
 # MODEL_REPORT – Chatbot nội bộ (phân loại intent)
 
-Sinh tự động bởi `train.py` lúc 2026-12-19 10:04. Seed = 42.
+Sinh tự động bởi `train.py` lúc 2026-12-19 10:42. Seed = 42.
 
 ## Dữ liệu và cách đánh giá
 
-- 19 intent, 682 câu mẫu (đã bỏ trùng), chia **train 545 / test 137** (80/20, stratify, câu có dấu và không dấu cùng nội dung luôn chung một phía). 60 câu ngoài phạm vi (`data/oos.txt`) không dùng để train.
+- 19 intent, 682 câu mẫu (đã bỏ trùng), chia **train 545 / test 137** (80/20, stratify, câu có dấu và không dấu cùng nội dung luôn chung một phía). 56 câu ngoài phạm vi (`data/oos.txt`) không dùng để train.
 - **Chọn model** bằng macro-F1 trên dự đoán out-of-fold của CV 5-fold **trong tập train**.
 - **Chọn ngưỡng hỏi lại** bằng xác suất out-of-fold (train) và `oos.txt`.
 - **Tập test chỉ dùng để báo cáo**, không dùng để chọn model, cấu hình hay ngưỡng.
@@ -13,13 +13,13 @@ Sinh tự động bởi `train.py` lúc 2026-12-19 10:04. Seed = 42.
 
 | Model | Cấu hình | CV macro-F1 (train) | Test accuracy | Test macro-F1 | Thời gian (s) |
 |---|---|---:|---:|---:|---:|
-| baseline_word | TF-IDF `word` + LogisticRegression (C=10.0) | 0.788 | 0.869 | 0.872 | 18.8 |
-| baseline_char | TF-IDF `char` + LogisticRegression (C=10.0) | 0.828 | 0.876 | 0.875 | 22.6 |
-| baseline_char_noaccent | TF-IDF `char_noaccent` + LogisticRegression (C=10.0) | 0.867 | 0.898 | 0.893 | 21.5 |
-| mlp_h64_lr1e-3_d0.2 | TF-IDF `char_noaccent` + MLP H=64, lr=0.001, dropout=0.2, 120 epoch | 0.877 | 0.912 | 0.909 | 14.6 |
-| mlp_h128_lr5e-3_d0.5 | TF-IDF `char_noaccent` + MLP H=128, lr=0.005, dropout=0.5, 120 epoch | 0.867 | 0.898 | 0.897 | 16.5 |
-| **mlp_h256_lr1e-3_d0.5** ✅ | TF-IDF `char_noaccent` + MLP H=256, lr=0.001, dropout=0.5, 120 epoch | 0.883 | 0.920 | 0.913 | 31.1 |
-| mlp_h256_lr5e-3_d0.2 | TF-IDF `char_noaccent` + MLP H=256, lr=0.005, dropout=0.2, 120 epoch | 0.857 | 0.883 | 0.874 | 30.3 |
+| baseline_word | TF-IDF `word` + LogisticRegression (C=10.0) | 0.788 | 0.869 | 0.872 | 19.1 |
+| baseline_char | TF-IDF `char` + LogisticRegression (C=10.0) | 0.828 | 0.876 | 0.875 | 21.9 |
+| baseline_char_noaccent | TF-IDF `char_noaccent` + LogisticRegression (C=10.0) | 0.867 | 0.898 | 0.893 | 22.2 |
+| mlp_h64_lr1e-3_d0.2 | TF-IDF `char_noaccent` + MLP H=64, lr=0.001, dropout=0.2, 120 epoch | 0.877 | 0.912 | 0.909 | 15.2 |
+| mlp_h128_lr5e-3_d0.5 | TF-IDF `char_noaccent` + MLP H=128, lr=0.005, dropout=0.5, 120 epoch | 0.867 | 0.898 | 0.897 | 16.9 |
+| **mlp_h256_lr1e-3_d0.5** ✅ | TF-IDF `char_noaccent` + MLP H=256, lr=0.001, dropout=0.5, 120 epoch | 0.883 | 0.920 | 0.913 | 31.7 |
+| mlp_h256_lr5e-3_d0.2 | TF-IDF `char_noaccent` + MLP H=256, lr=0.005, dropout=0.2, 120 epoch | 0.857 | 0.883 | 0.874 | 31.0 |
 
 **Model được chọn: `mlp_h256_lr1e-3_d0.5`** (macro-F1 CV cao nhất). Accuracy trên test: **92.0%** (mục tiêu ≥ 85%). Baseline tốt nhất: `baseline_char_noaccent`; MLP tốt nhất: `mlp_h256_lr1e-3_d0.5`.
 
@@ -84,23 +84,23 @@ Nếu xác suất cao nhất < ngưỡng, bot trả lời "Mình chưa hiểu, b
 | Ngưỡng | Câu hợp lệ trả lời đúng | Câu hợp lệ bị hỏi lại | Câu OOS bị hỏi lại | Điểm |
 |---:|---:|---:|---:|---:|
 | 0.10 | 88% | 0% | 0% | 0.441 |
-| 0.15 | 88% | 0% | 3% | 0.458 |
-| 0.20 | 88% | 0% | 8% | 0.483 |
-| 0.25 | 88% | 1% | 15% | 0.515 |
-| 0.30 | 88% | 2% | 33% | 0.606 |
-| 0.35 | 88% | 3% | 45% | 0.663 |
-| 0.40 | 87% | 5% | 47% | 0.667 |
-| 0.45 | 86% | 7% | 50% | 0.678 |
-| 0.50 | 84% | 9% | 58% | 0.714 |
-| 0.55 | 82% | 13% | 68% | 0.754 |
-| 0.60 | 81% | 14% | 72% | 0.764 |
-| **0.65** | 79% | 17% | 78% | 0.787 |
-| 0.70 | 77% | 20% | 80% | 0.784 |
-| 0.75 | 74% | 23% | 87% | 0.804 |
-| 0.80 | 70% | 29% | 88% | 0.790 |
-| 0.85 | 66% | 33% | 88% | 0.769 |
-| 0.90 | 62% | 37% | 90% | 0.762 |
+| 0.15 | 88% | 0% | 4% | 0.459 |
+| 0.20 | 88% | 0% | 9% | 0.486 |
+| 0.25 | 88% | 1% | 16% | 0.521 |
+| 0.30 | 88% | 2% | 36% | 0.618 |
+| 0.35 | 88% | 3% | 46% | 0.670 |
+| 0.40 | 87% | 5% | 48% | 0.675 |
+| 0.45 | 86% | 7% | 48% | 0.669 |
+| 0.50 | 84% | 9% | 57% | 0.708 |
+| 0.55 | 82% | 13% | 68% | 0.751 |
+| 0.60 | 81% | 14% | 71% | 0.763 |
+| **0.65** | 79% | 17% | 77% | 0.779 |
+| 0.70 | 77% | 20% | 79% | 0.777 |
+| 0.75 | 74% | 23% | 86% | 0.799 |
+| 0.80 | 70% | 29% | 88% | 0.786 |
+| 0.85 | 66% | 33% | 88% | 0.765 |
+| 0.90 | 62% | 37% | 89% | 0.758 |
 
-**Ngưỡng chọn: 0.65** (ghi trong `models/best.json`, ghi đè được bằng biến môi trường `THRESHOLD`). Ở ngưỡng này, trên tập test: 11% câu hợp lệ bị hỏi lại; trên `oos.txt`: 78% câu ngoài phạm vi được hỏi lại.
+**Ngưỡng chọn: 0.65** (ghi trong `models/best.json`, ghi đè được bằng biến môi trường `THRESHOLD`). Ở ngưỡng này, trên tập test: 11% câu hợp lệ bị hỏi lại; trên `oos.txt`: 77% câu ngoài phạm vi được hỏi lại.
 
 > `oos.txt` vừa dùng để chọn ngưỡng vừa dùng để báo cáo tỷ lệ hỏi lại, nên con số trên OOS hơi lạc quan. Muốn đo khách quan cần thêm một bộ câu ngoài phạm vi riêng (xem `logs/unknown.csv` khi bot chạy thật).
