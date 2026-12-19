@@ -1,7 +1,10 @@
 """IntentBot: dự đoán intent, trả lời theo mẫu, hỏi lại khi không chắc, nhớ ngữ cảnh câu trước.
 
 - Đọc model theo models/best.json (do train.py ghi): baseline (joblib) hoặc MLP (state_dict).
-- Xác suất cao nhất < ngưỡng -> trả lời CLARIFY và ghi một dòng vào logs/unknown.csv.
+- Xác suất cao nhất < ngưỡng -> hỏi lại và ghi một dòng vào logs/unknown.csv. Có chủ đề đủ khả năng
+  (xác suất >= GOI_Y_MIN) thì hỏi lại kèm tối đa 2 gợi ý ("Bạn muốn hỏi về 1. lương thưởng hay
+  2. làm thêm giờ?"), lưu ở ctx["goi_y"]; câu kế tiếp "1" / "2" / tên chủ đề được trả lời theo câu gốc.
+  Không có thì trả lời CLARIFY.
 - Ngữ cảnh (`ctx`, mỗi phiên chat một dict): nhớ `last_intent`. Câu nối tiếp như "còn thứ Bảy thì sao?"
   được trả lời bằng `followups` của intent trước đó.
 
@@ -35,6 +38,46 @@ THU = config.THU
 # ("toi", "muon", "la gi") ít trọng số. Đo trên dữ liệu 2026-12-16: câu cùng ý 0.54–0.83,
 # câu của chủ đề khác và câu ngoài phạm vi (oos.txt) tối đa 0.35 -> chọn 0.45, khoảng giữa hai mức.
 QA_SIM = 0.45
+
+# ---- Hỏi lại có gợi ý ----
+# Khi không chắc (xác suất cao nhất < ngưỡng), bot gợi ý tối đa 2 chủ đề có xác suất >= GOI_Y_MIN thay vì
+# chỉ nói "chưa hiểu". Đo ngày 2026-12-19 trên xác suất out-of-fold của train (không dùng test) + oos.txt,
+# ngưỡng 0.70: trong 103 câu hợp lệ bị hỏi lại, gợi ý chứa đúng chủ đề ở 57 câu khi GOI_Y_MIN=0.10,
+# 54 câu khi 0.25, 50 câu khi 0.30; còn số câu ngoài phạm vi bị gợi ý giảm 43/47 -> 22/47 -> 18/47.
+# Chọn 0.25: mất ít gợi ý đúng mà bớt được một nửa gợi ý vô nghĩa cho câu ngoài phạm vi.
+GOI_Y_MIN = 0.25
+SO_GOI_Y = 2
+# Chủ đề không đem ra gợi ý: hỏi "bạn muốn chào hỏi hay tạm biệt?" thì vô nghĩa.
+# Intent có "chi_theo_tu_khoa" cũng không được gợi ý (xem IntentBot._goi_y).
+KHONG_GOI_Y = {"chao_hoi", "tam_biet", "hoi_tham", "phan_nan"}
+# Tên dễ đọc của từng chủ đề (dùng trong câu gợi ý và giao diện); tag chưa có ở đây thì hiện tag bỏ "_"
+TEN_CHU_DE = {
+    "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
+    "cham_cong": "chấm công", "bao_hiem": "bảo hiểm", "dong_phuc": "đồng phục", "phong_hop": "phòng họp",
+    "tang_ca": "làm thêm giờ", "lien_he_hr": "liên hệ Nhân sự", "tuyen_dung": "tuyển dụng", "gui_xe": "gửi xe",
+    "dia_chi": "địa chỉ công ty", "ho_tro_it": "hỗ trợ IT (máy tính, máy in, email)",
+    "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt", "hoi_tham": "hỏi thăm (thời tiết, ngày giờ, sức khỏe)",
+    "phan_nan": "góp ý cho bot",
+}
+# Người dùng chọn gợi ý bằng số: "1", "số 2", "cái 1", "chủ đề 2" (so trên chuỗi bỏ dấu)
+_CHON_SO = re.compile(r"^(?:so|cai|chu de|y)?\s*(\d)$")
+# Đồng ý khi chỉ có 1 gợi ý: "đúng", "phải", "ừ", "có", "ok"
+_DONG_Y = {"dung", "dung roi", "phai", "u", "uh", "co", "ok", "oke", "dung vay", "chuan"}
+
+
+def ten_chu_de(tag: str) -> str:
+    return TEN_CHU_DE.get(tag, tag.replace("_", " "))
+
+
+def cau_goi_y(tags: list[str]) -> str:
+    """Câu hỏi lại kèm chủ đề gợi ý (đánh số để người dùng gõ 1 / 2 thay cho bấm nút)."""
+    if len(tags) == 1:
+        return (f"Mình chưa chắc ý bạn. Có phải bạn hỏi về **{ten_chu_de(tags[0])}** không? "
+                "Bấm nút bên dưới hoặc gõ 1 để chọn; nếu không phải, bạn hỏi lại cụ thể hơn nhé.")
+    ds = " hay ".join(f"**{i}. {ten_chu_de(t)}**" for i, t in enumerate(tags, 1))
+    so = " / ".join(str(i) for i in range(1, len(tags) + 1))
+    return (f"Mình chưa chắc ý bạn. Bạn muốn hỏi về {ds}? "
+            f"Bấm nút bên dưới hoặc gõ {so}; nếu không phải, bạn hỏi lại cụ thể hơn nhé.")
 
 
 def load_classifier(models_dir: Path = config.MODELS_DIR) -> tuple[object, dict]:
@@ -144,9 +187,40 @@ class IntentBot:
     # ---- dự đoán ----
     def predict(self, text: str) -> tuple[str, float]:
         """Trả về (intent có xác suất cao nhất, xác suất đó)."""
+        return self.xep_hang(text)[0]
+
+    def xep_hang(self, text: str) -> list[tuple[str, float]]:
+        """Mọi intent kèm xác suất, xếp giảm dần."""
         proba = self.classifier.predict_proba([text])[0]
-        i = int(proba.argmax())
-        return str(self.classifier.classes_[i]), float(proba[i])
+        return sorted(((str(t), float(p)) for t, p in zip(self.classifier.classes_, proba)),
+                      key=lambda tp: -tp[1])
+
+    def _goi_y(self, xep_hang: list[tuple[str, float]]) -> list[str]:
+        """Tối đa SO_GOI_Y chủ đề nên gợi ý khi hỏi lại (xác suất >= GOI_Y_MIN, bỏ chủ đề không hợp để gợi ý)."""
+        hop_le = [t for t, p in xep_hang
+                  if p >= GOI_Y_MIN and t in self.intents and t not in KHONG_GOI_Y
+                  and not self.intents[t].get("chi_theo_tu_khoa")]
+        return hop_le[:SO_GOI_Y]
+
+    @staticmethod
+    def _chon_goi_y(text_khong_dau: str, tags: list[str]) -> str | None:
+        """Chủ đề người dùng chọn trong gợi ý vừa đưa ra: gõ số, gõ đúng tên chủ đề, hoặc "đúng" khi chỉ có 1."""
+        cau = text_khong_dau.strip()
+        m = _CHON_SO.match(cau)
+        if m:
+            i = int(m.group(1)) - 1
+            return tags[i] if 0 <= i < len(tags) else None
+        for t in tags:
+            if cau in (normalize_no_accents(ten_chu_de(t)), normalize_no_accents(t.replace("_", " "))):
+                return t
+        if len(tags) == 1 and cau in _DONG_Y:
+            return tags[0]
+        return None
+
+    def tra_loi_chu_de(self, tag: str, text_khong_dau: str, ctx: dict) -> str:
+        """Câu trả lời của chủ đề `tag` cho câu hỏi `text_khong_dau` (followups nếu có từ khóa, không thì câu mẫu)."""
+        ctx["last_intent"] = tag
+        return self._followup(tag, text_khong_dau) or self._rng.choice(self.intents[tag]["responses"])
 
     def _followup(self, tag: str | None, text_khong_dau: str) -> str | None:
         """Câu trả lời trong followups của `tag` nếu câu có chứa từ khóa tương ứng."""
@@ -184,13 +258,22 @@ class IntentBot:
         if not khong_dau:
             return EMPTY
 
+        # Gợi ý chỉ có hiệu lực cho đúng câu kế tiếp: người dùng hỏi câu khác thì gợi ý cũ bị bỏ
+        goi_y = ctx.pop("goi_y", None)
+        if goi_y:
+            chon = self._chon_goi_y(khong_dau, goi_y["tags"])
+            if chon in self.intents:
+                # Trả lời theo câu hỏi GỐC (để bắt được từ khóa followups), không theo câu "1" / "2"
+                return self.tra_loi_chu_de(chon, goi_y["cau"], ctx)
+
         # 0. Câu gần giống một cặp hỏi–đáp đã được duyệt -> trả đúng câu trả lời đã dạy
         qa = self._hoi_dap(khong_dau)
         if qa:
             ctx["last_intent"] = qa[0]
             return qa[1]
 
-        intent, prob = self.predict(text)
+        xep_hang = self.xep_hang(text)
+        intent, prob = xep_hang[0]
         # Model cũ có thể còn intent đã bị đổi tên / xóa khỏi intents.json: coi như chưa hiểu
         if intent not in self.intents:
             self._log_unknown(text, intent, prob)
@@ -203,10 +286,15 @@ class IntentBot:
             if tl:
                 return tl
 
-        # 2. Không chắc -> hỏi lại, ghi log để bổ sung dữ liệu sau
+        # 2. Không chắc -> hỏi lại (kèm gợi ý chủ đề nếu có chủ đề đủ khả năng), ghi log để bổ sung dữ liệu sau
         if prob < self.threshold:
             self._log_unknown(text, intent, prob)
-            return CLARIFY
+            # Câu không có chữ cái ("1", "2" khi không có gợi ý nào đang chờ) thì không gợi ý chủ đề
+            tags = self._goi_y(xep_hang) if re.search(r"[a-z]", khong_dau) else []
+            if not tags:
+                return CLARIFY
+            ctx["goi_y"] = {"tags": tags, "cau": khong_dau}
+            return cau_goi_y(tags)
 
         # 3. Chắc chắn -> câu trả lời cụ thể trong followups nếu có từ khóa, không thì câu mẫu.
         # Intent có "chi_theo_tu_khoa" (như hoi_tham) dễ hút câu ngoài lề ("giá vàng hôm nay"),

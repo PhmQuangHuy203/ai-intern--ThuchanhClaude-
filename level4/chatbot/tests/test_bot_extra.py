@@ -34,6 +34,12 @@ class ModelGia:
         return out[None, :]
 
 
+@pytest.fixture(autouse=True)
+def tat_goi_y(monkeypatch):
+    """Tắt hỏi lại có gợi ý: file này kiểm tra hỏi lại chung (CLARIFY); gợi ý chủ đề test ở test_goi_y.py."""
+    monkeypatch.setattr("bot.GOI_Y_MIN", 1.01)
+
+
 @pytest.fixture
 def tao_bot(tmp_path):
     def _tao(bang, threshold=0.6, log_path=tmp_path / "unknown.csv", seed=42):

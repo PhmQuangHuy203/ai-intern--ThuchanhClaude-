@@ -26,7 +26,7 @@ import cham_cong as cc
 import config
 import teach
 import xin_nghi as xn
-from bot import IntentBot
+from bot import IntentBot, ten_chu_de
 from dataset import load_intents
 from preprocess import normalize_no_accents
 
@@ -46,18 +46,7 @@ VI_DU = [
     "hôm nay tôi chấm công chưa?",
     "tháng này tôi đi muộn mấy lần?",
 ]
-# Tên dễ đọc của từng chủ đề; tag mới chưa có ở đây thì hiện tag (bỏ dấu gạch dưới)
-TEN_CHU_DE = {
-    "nghi_phep": "nghỉ phép", "luong_thuong": "lương thưởng", "gio_lam_viec": "giờ làm việc", "wifi": "wifi",
-    "cham_cong": "chấm công", "bao_hiem": "bảo hiểm", "dong_phuc": "đồng phục", "phong_hop": "phòng họp",
-    "tang_ca": "làm thêm giờ", "lien_he_hr": "liên hệ Nhân sự", "tuyen_dung": "tuyển dụng", "gui_xe": "gửi xe", "dia_chi": "địa chỉ công ty",
-    "chao_hoi": "chào hỏi", "tam_biet": "tạm biệt", "hoi_tham": "hỏi thăm (thời tiết, ngày giờ, sức khỏe)",
-}
-KHONG_GIOI_THIEU = {"chao_hoi", "tam_biet", "hoi_tham"}  # chủ đề không cần kể trong lời chào
-
-
-def ten_chu_de(tag: str) -> str:
-    return TEN_CHU_DE.get(tag, tag.replace("_", " "))
+KHONG_GIOI_THIEU = {"chao_hoi", "tam_biet", "hoi_tham", "phan_nan"}  # chủ đề không cần kể trong lời chào
 
 
 def loi_chao() -> list[dict]:
@@ -89,24 +78,38 @@ def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
     return cc.trang_thai_hom_nay(nv_phien["ma"])
 
 
+SO_NUT_GOI_Y = 2  # bằng bot.SO_GOI_Y
+
+
+def nut_goi_y(ctx: dict) -> list:
+    """Cập nhật các nút gợi ý chủ đề: hiện tên chủ đề bot vừa gợi ý, ẩn nút thừa."""
+    tags = (ctx.get("goi_y") or {}).get("tags", [])
+    return [gr.update(value=ten_chu_de(tags[i]), visible=True) if i < len(tags) else gr.update(visible=False)
+            for i in range(SO_NUT_GOI_Y)]
+
+
 def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None = None):
-    """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập.
+    """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập, cập nhật nút gợi ý.
 
     Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
+    Bấm nút gợi ý cũng đi qua hàm này với tin nhắn là tên chủ đề (bot nhận ra tên chủ đề vừa gợi ý).
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
-        return "", lich_su, ctx
-    cau_tra_loi = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien) or BOT.reply(tin_nhan, ctx)
+        return "", lich_su, ctx, *nut_goi_y(ctx)
+    tra_cuu = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien)
+    if tra_cuu:
+        ctx.pop("goi_y", None)  # câu tra cứu chấm công là câu hỏi mới: bỏ gợi ý cũ
+    cau_tra_loi = tra_cuu or BOT.reply(tin_nhan, ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
     ]
-    return "", lich_su, ctx
+    return "", lich_su, ctx, *nut_goi_y(ctx)
 
 
 def xoa():
-    return loi_chao(), {}
+    return loi_chao(), {}, *nut_goi_y({})
 
 
 # ---- Tab Quản trị ----
@@ -534,6 +537,10 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                 o_nhap = gr.Textbox(placeholder="Nhập câu hỏi…", show_label=False, container=False, scale=8,
                                     autofocus=True, elem_id="o-nhap")
                 nut_gui = gr.Button("➤", scale=0, elem_id="nut-gui")
+            # Nút chọn chủ đề khi bot hỏi lại có gợi ý (ẩn khi không có gợi ý)
+            with gr.Row(elem_id="nut-goi-y"):
+                nut_gy = [gr.Button(visible=False, size="sm", variant="secondary", scale=0)
+                          for _ in range(SO_NUT_GOI_Y)]
             with gr.Column(elem_id="goi-y"):
                 gr.Examples(VI_DU, inputs=o_nhap, label="Gợi ý câu hỏi")
             with gr.Row(elem_id="chan-chat"):
@@ -650,11 +657,13 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
 
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
-    ra = [o_nhap, chat, ctx]
+    ra = [o_nhap, chat, ctx, *nut_gy]
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
-    nut_xoa.click(xoa, None, [chat, ctx])
-    chat.clear(xoa, None, [chat, ctx])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
+    for nut in nut_gy:  # nút gợi ý gửi tên chủ đề (nhãn của nút) như một tin nhắn
+        nut.click(tra_loi, [nut, chat, ctx, nv_phien], ra)
+    nut_xoa.click(xoa, None, [chat, ctx, *nut_gy])
+    chat.clear(xoa, None, [chat, ctx, *nut_gy])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
 
     # Chấm công
     cc_vao = [cc_ma, cc_pin, nv_phien]
