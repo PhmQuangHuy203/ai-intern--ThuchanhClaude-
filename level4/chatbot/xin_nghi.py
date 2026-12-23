@@ -147,8 +147,10 @@ def gui_don(ma: str, pin: str, loai: str, tu_ngay: str, den_ngay: str = "", gio_
         ds = doc_don(path)
         for d in ds:
             if d["ma"] == nv["ma"] and d["trang_thai"] in CON_HIEU_LUC and _trung(d, tu, den):
+                goi_y = ("Hủy đơn đó trước nếu muốn đổi." if d["trang_thai"] == "cho_duyet"
+                         else "Đơn đã duyệt không tự hủy được, muốn đổi thì liên hệ quản lý.")
                 return nv, False, (f"Bạn đã có đơn #{d['id']} ({LOAI[d['loai']]}, "
-                                   f"{TRANG_THAI[d['trang_thai']].lower()}) trùng ngày. Hủy đơn đó trước nếu muốn đổi.")
+                                   f"{TRANG_THAI[d['trang_thai']].lower()}) trùng ngày. {goi_y}")
         if loai == "nghi_phep":
             con = config.NGAY_PHEP_NAM - phep_da_dung(ds, nv["ma"], tu.year)
             if so_ngay > con:
@@ -212,7 +214,7 @@ def huy_don(ma: str, pin: str, id_don, nv_path: Path = config.NHAN_VIEN_PATH,
         if d is None:
             return nv, False, "Không tìm thấy đơn này trong các đơn của bạn."
         if d["trang_thai"] != "cho_duyet":
-            return nv, False, f"Đơn #{id_don} đang ở trạng thái {TRANG_THAI[d['trang_thai']]}, không hủy được nữa."
+            return nv, False, f"Đơn #{id_don} đang ở trạng thái {TRANG_THAI[d['trang_thai']]}, không hủy được nữa. Muốn đổi thì liên hệ quản lý."
         d["trang_thai"] = "da_huy"
         _ghi(ds, path)
     return nv, True, f"Đã hủy đơn #{id_don}."
@@ -240,21 +242,69 @@ def _doc_id(id_don) -> int | None:
         return None
 
 
-def xu_ly_don(id_don, chap_nhan: bool, ghi_chu: str = "", path: Path = config.XIN_NGHI_PATH) -> tuple[bool, str]:
-    """Duyệt (chap_nhan=True) hoặc từ chối một đơn đang chờ duyệt."""
+def _kiem_xu_ly(ds: list[dict], id_don, chap_nhan: bool, ghi_chu: str) -> tuple[dict | None, str]:
+    """Đơn được phép duyệt / từ chối -> (đơn, ''); không thì (None, lý do). Đơn đã xử lý vẫn đổi quyết định được."""
     id_don = _doc_id(id_don)
     if id_don is None:
-        return False, "Nhập mã đơn (số ở cột Mã đơn)."
-    ghi_chu = " ".join((ghi_chu or "").split())[:MAX_LY_DO]
+        return None, "Nhập mã đơn (số ở cột Mã đơn)."
+    d = next((x for x in ds if x["id"] == id_don), None)
+    if d is None:
+        return None, f"Không có đơn #{id_don}."
+    if d["trang_thai"] == "da_huy":
+        return None, f"Đơn #{id_don} đã được nhân viên hủy, không xử lý nữa."
+    if d["trang_thai"] == ("da_duyet" if chap_nhan else "tu_choi"):
+        return None, f"Đơn #{id_don} đã ở trạng thái {TRANG_THAI[d['trang_thai']]} rồi."
+    if not chap_nhan and not ghi_chu:
+        return None, "Hãy ghi lý do từ chối vào ô Ghi chú để nhân viên biết."
+    if chap_nhan and d["trang_thai"] == "tu_choi":
+        # Lúc bị từ chối đơn không giữ chỗ: nhân viên có thể đã gửi đơn khác trùng ngày hoặc dùng hết phép
+        for x in ds:
+            if x["ma"] == d["ma"] and x["trang_thai"] in CON_HIEU_LUC and _trung(x, _ngay(d["tu_ngay"]), _ngay(d["den_ngay"])):
+                return None, f"Không duyệt lại được: {d['ten']} đã có đơn #{x['id']} trùng ngày."
+        nam = _ngay(d["tu_ngay"]).year
+        con = config.NGAY_PHEP_NAM - phep_da_dung(ds, d["ma"], nam)
+        if d["loai"] == "nghi_phep" and d["so_ngay"] > con:
+            return None, f"Không duyệt lại được: năm {nam} {d['ten']} chỉ còn {max(con, 0)} ngày phép."
+    return d, ""
+
+
+def _gon_ghi_chu(ghi_chu: str) -> str:
+    return " ".join((ghi_chu or "").split())[:MAX_LY_DO]
+
+
+def xem_truoc_xu_ly(id_don, chap_nhan: bool, ghi_chu: str = "",
+                    path: Path = config.XIN_NGHI_PATH) -> tuple[dict | None, str]:
+    """Bước xác nhận: chưa ghi gì. Trả về (quyết định đang chờ xác nhận, câu hỏi), hoặc (None, lý do không làm được)."""
+    ghi_chu = _gon_ghi_chu(ghi_chu)
+    d, loi = _kiem_xu_ly(doc_don(path), id_don, chap_nhan, ghi_chu)
+    if d is None:
+        return None, loi
+    tb = (f"### {'✅ DUYỆT' if chap_nhan else '❌ TỪ CHỐI'} đơn #{d['id']}?\n\n"
+          f"**{d['ten']}** ({d['ma']}) – {LOAI[d['loai']]} {_mo_ta_ngay(d)}\n\n"
+          f"Lý do xin: {d['ly_do']}\n\nGhi chú của bạn: {ghi_chu or '(trống)'}")
+    if d["trang_thai"] != "cho_duyet":
+        tb += f"\n\n⚠️ Đơn này đang là {TRANG_THAI[d['trang_thai']]}, bạn đang **đổi quyết định**."
+    return {"id": d["id"], "chap_nhan": chap_nhan, "ghi_chu": ghi_chu, "dang_la": d["trang_thai"]}, tb
+
+
+def xu_ly_don(id_don, chap_nhan: bool, ghi_chu: str = "", path: Path = config.XIN_NGHI_PATH,
+              dang_la: str | None = None) -> tuple[bool, str]:
+    """Duyệt / từ chối một đơn, hoặc đổi quyết định của đơn đã xử lý (quyết định cũ lưu ở `lich_su`).
+
+    `dang_la`: trạng thái lúc xem trước; đơn đã đổi trạng thái từ lúc đó thì không ghi, để người duyệt xem lại.
+    """
+    ghi_chu = _gon_ghi_chu(ghi_chu)
     with _khoa:
         ds = doc_don(path)
-        d = next((x for x in ds if x["id"] == id_don), None)
+        d, loi = _kiem_xu_ly(ds, id_don, chap_nhan, ghi_chu)
         if d is None:
-            return False, f"Không có đơn #{id_don}."
+            return False, loi
+        if dang_la and d["trang_thai"] != dang_la:
+            return False, f"Đơn #{d['id']} vừa chuyển sang {TRANG_THAI[d['trang_thai']]}, hãy xem lại rồi thao tác lại."
         if d["trang_thai"] != "cho_duyet":
-            return False, f"Đơn #{id_don} đã ở trạng thái {TRANG_THAI[d['trang_thai']]}, không xử lý lại."
+            d.setdefault("lich_su", []).append({k: d.get(k, "") for k in ("trang_thai", "ghi_chu", "xu_ly_luc")})
         d["trang_thai"] = "da_duyet" if chap_nhan else "tu_choi"
         d["ghi_chu"] = ghi_chu
         d["xu_ly_luc"] = datetime.now(config.GIO_VN).isoformat(timespec="seconds")
         _ghi(ds, path)
-    return True, f"{TRANG_THAI[d['trang_thai']]} đơn #{id_don} của {d['ten']}: {LOAI[d['loai']]} {_mo_ta_ngay(d)}."
+    return True, f"{TRANG_THAI[d['trang_thai']]} đơn #{d['id']} của {d['ten']}: {LOAI[d['loai']]} {_mo_ta_ngay(d)}."

@@ -42,9 +42,9 @@ Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa
    - **Xin đến muộn**: một ngày và giờ dự kiến đến (sau 8:30, trước 17:30).
 2. Ngày nhập dạng `24/12/2026`, giờ dạng `9:30`. Một người không có hai đơn trùng ngày; một đơn nghỉ tối đa 30 ngày; gửi bù được trong 30 ngày đã qua.
 3. **Xem đơn của tôi** hiện các đơn và số ngày phép còn lại. Đơn còn chờ duyệt thì tự hủy được bằng mã đơn.
-4. Quản trị mở mục **Đơn xin nghỉ** ở tab Quản trị, nhập mã đơn và bấm **Duyệt** hoặc **Từ chối** (ghi chú không bắt buộc). Đơn lưu ở `logs/xin_nghi.json`.
+4. Quản trị mở mục **Đơn xin nghỉ** ở tab Quản trị, nhập mã đơn và bấm **Duyệt** hoặc **Từ chối** (từ chối phải ghi lý do), xem lại nội dung rồi bấm **Xác nhận**. Đơn đã xử lý vẫn đổi quyết định được: nhập mã đơn rồi bấm quyết định mới. Đơn lưu ở `logs/xin_nghi.json`.
 
-Có thể nhắn ngay ở tab **Chat**, ví dụ "mai em xin nghỉ phép 2 ngày vì con ốm" hoặc "sáng mai em xin đến muộn 30 phút vì hỏng xe". Bot tách loại đơn, ngày, giờ, lý do rồi điền sẵn vào tab Xin nghỉ; nhân viên kiểm tra, nhập PIN và tự bấm **Gửi đơn**. Câu phải có ngày cụ thể; không gửi mã PIN trong Chat.
+Có thể nhắn ngay ở tab **Chat**, ví dụ "mai em xin nghỉ phép 2 ngày vì con ốm" hoặc "sáng mai em xin đến muộn 30 phút vì hỏng xe". Bot tách loại đơn, ngày, giờ, lý do rồi điền sẵn vào tab Xin nghỉ; nhân viên kiểm tra, nhập PIN và tự bấm **Gửi đơn**. Thiếu loại nghỉ, ngày, giờ đến hoặc lý do thì bot hỏi lại từng thông tin cho đến khi đủ (nhắn "hủy" để dừng). Không gửi mã PIN trong Chat.
 
 ## Kết quả
 

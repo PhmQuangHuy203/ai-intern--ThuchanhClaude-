@@ -3,7 +3,7 @@
 Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên câu nối tiếp như
 "còn thứ Bảy thì sao?" chỉ dựa vào câu trước của chính người đó.
 
-- Tab "Chat": hỏi đáp. Câu xin nghỉ có ngày cụ thể thì tách thông tin (`trich_don`) và điền sẵn vào tab "Xin nghỉ".
+- Tab "Chat": hỏi đáp. Câu xin nghỉ thì tách thông tin, hỏi phần còn thiếu (`trich_don`) và điền sẵn vào tab "Xin nghỉ".
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Xin nghỉ": nhân viên gửi đơn nghỉ phép / nghỉ không lương / xin đến muộn, xem và hủy đơn của mình.
@@ -86,9 +86,13 @@ O_DON = ("ma", "loai", "tu_ngay", "den_ngay", "gio_den", "ly_do")
 
 
 def nut_goi_y(ctx: dict) -> list:
-    """Cập nhật các nút gợi ý chủ đề: hiện tên chủ đề bot vừa gợi ý, ẩn nút thừa."""
-    tags = (ctx.get("goi_y") or {}).get("tags", [])
-    return [gr.update(value=ten_chu_de(tags[i]), visible=True) if i < len(tags) else gr.update(visible=False)
+    """Cập nhật các nút gợi ý: tên chủ đề bot vừa gợi ý, hoặc loại nghỉ khi đang hỏi loại đơn; ẩn nút thừa."""
+    don = ctx.get("don")
+    if don:  # đang làm đơn: nút chỉ dùng để chọn loại nghỉ
+        nhan = trich_don.LUA_CHON_LOAI if trich_don.thieu(don) == "loai" else ()
+    else:
+        nhan = [ten_chu_de(t) for t in (ctx.get("goi_y") or {}).get("tags", [])]
+    return [gr.update(value=nhan[i], visible=True) if i < len(nhan) else gr.update(visible=False)
             for i in range(SO_NUT_GOI_Y)]
 
 
@@ -104,21 +108,24 @@ def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None
     """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập, cập nhật nút gợi ý.
 
     Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
-    Câu xin nghỉ có ngày cụ thể: tách thông tin, điền sẵn tab Xin nghỉ (không gửi đơn).
+    Câu xin nghỉ: tách thông tin, hỏi lại từng thông tin còn thiếu, điền sẵn tab Xin nghỉ (không gửi đơn).
     Bấm nút gợi ý cũng đi qua hàm này với tin nhắn là tên chủ đề (bot nhận ra tên chủ đề vừa gợi ý).
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
         return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(None)
     tra_cuu = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien)
-    tt = None if tra_cuu else trich_don.trich(tin_nhan)
-    if tra_cuu or tt:
-        ctx.pop("goi_y", None)  # câu tra cứu chấm công / xin nghỉ là câu mới: bỏ gợi ý cũ
-    if tt:
-        ctx["last_intent"] = "gio_lam_viec" if tt["loai"] == "den_muon" else "nghi_phep"
-        cau_tra_loi = trich_don.tom_tat(tt)
+    don = None if tra_cuu else trich_don.tiep_nhan(tin_nhan, ctx)
+    tt = None
+    if tra_cuu or don:
+        ctx.pop("goi_y", None)  # câu tra cứu chấm công / làm đơn là câu mới: bỏ gợi ý cũ
+    if don:
+        cau_tra_loi, tt = don
+        if tt:
+            ctx["last_intent"] = "gio_lam_viec" if tt["loai"] == "den_muon" else "nghi_phep"
     else:
-        cau_tra_loi = tra_cuu or BOT.reply(tin_nhan, ctx)
+        # Đang làm đơn dở mà hỏi chuyện khác: trả lời rồi nhắc lại câu hỏi của đơn
+        cau_tra_loi = (tra_cuu or BOT.reply(tin_nhan, ctx)) + trich_don.nhac_lai(ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
@@ -265,20 +272,40 @@ def xem_don_qt(da_dang_nhap: bool, chi_cho_duyet: bool):
     return bang, ("" if bang else ("Không có đơn nào đang chờ duyệt." if chi_cho_duyet else "Chưa có đơn nào."))
 
 
-def _xu_ly(da_dang_nhap: bool, chi_cho_duyet: bool, id_don, ghi_chu: str, chap_nhan: bool):
+def hoi_xac_nhan(da_dang_nhap: bool, id_don, ghi_chu: str, chap_nhan: bool):
+    """Bấm Duyệt / Từ chối: chỉ hiện khung xác nhận, chưa ghi gì.
+    Trả về (quyết định chờ xác nhận, khung xác nhận, nội dung, nút xác nhận, thông báo)."""
     if not da_dang_nhap:
-        return [], CHUA_DANG_NHAP, gr.update(), gr.update()
-    ok, tb = xn.xu_ly_don(id_don, chap_nhan, ghi_chu)
+        return None, gr.update(visible=False), "", gr.update(), CHUA_DANG_NHAP
+    cho, tb = xn.xem_truoc_xu_ly(id_don, chap_nhan, ghi_chu)
+    if cho is None:
+        return None, gr.update(visible=False), "", gr.update(), tb
+    nut = gr.update(value="Xác nhận DUYỆT" if chap_nhan else "Xác nhận TỪ CHỐI",
+                    variant="primary" if chap_nhan else "stop")
+    return cho, gr.update(visible=True), tb, nut, ""
+
+
+def hoi_duyet(da_dang_nhap, id_don, ghi_chu):
+    return hoi_xac_nhan(da_dang_nhap, id_don, ghi_chu, True)
+
+
+def hoi_tu_choi(da_dang_nhap, id_don, ghi_chu):
+    return hoi_xac_nhan(da_dang_nhap, id_don, ghi_chu, False)
+
+
+def bo_xac_nhan():
+    return None, gr.update(visible=False)
+
+
+def xac_nhan_don(da_dang_nhap: bool, chi_cho_duyet: bool, cho: dict | None):
+    """Ghi đúng quyết định đã hiện ở khung xác nhận (không đọc lại ô nhập, vì có thể đã bị sửa)."""
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP, gr.update(), gr.update(), *bo_xac_nhan()
+    if not cho:
+        return gr.update(), "Chưa có đơn nào chờ xác nhận.", gr.update(), gr.update(), *bo_xac_nhan()
+    ok, tb = xn.xu_ly_don(cho["id"], cho["chap_nhan"], cho["ghi_chu"], dang_la=cho["dang_la"])
     xoa_o = "" if ok else gr.update()
-    return xn.ds_quan_tri(chi_cho_duyet), tb, xoa_o, xoa_o
-
-
-def duyet_don(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu):
-    return _xu_ly(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu, True)
-
-
-def tu_choi_don(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu):
-    return _xu_ly(da_dang_nhap, chi_cho_duyet, id_don, ghi_chu, False)
+    return xn.ds_quan_tri(chi_cho_duyet), tb, xoa_o, xoa_o, *bo_xac_nhan()
 
 
 # ---- Quản trị: nhân viên và bảng công ----
@@ -661,16 +688,25 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                     bc_file = gr.File(label="File Excel", visible=False)
 
                 with gr.Accordion("📝 Đơn xin nghỉ", open=False):
+                    gr.Markdown("Bấm Duyệt hoặc Từ chối rồi xác nhận. Muốn đổi quyết định của đơn đã xử lý: bỏ chọn "
+                                "\"Chỉ hiện đơn chờ duyệt\" để xem mã đơn, nhập mã rồi bấm quyết định mới.",
+                                elem_classes=["ghi-chu"])
                     with gr.Row(elem_classes=["hang-day"]):
                         dn_chi_cho = gr.Checkbox(label="Chỉ hiện đơn chờ duyệt", value=True)
                         nut_xem_dn = gr.Button("Xem đơn", variant="secondary")
                     dn_bang = gr.Dataframe(headers=xn.COT_DON, interactive=False, wrap=True, label="Đơn xin nghỉ")
                     with gr.Row():
                         dn_id = gr.Textbox(label="Mã đơn", placeholder="VD: 3", scale=1)
-                        dn_ghi_chu = gr.Textbox(label="Ghi chú (không bắt buộc)", scale=3)
+                        dn_ghi_chu = gr.Textbox(label="Ghi chú (bắt buộc khi từ chối)", scale=3)
                     with gr.Row():
                         nut_duyet_dn = gr.Button("Duyệt", variant="primary")
                         nut_tu_choi_dn = gr.Button("Từ chối", variant="stop")
+                    dn_cho = gr.State(None)  # quyết định đang chờ xác nhận
+                    with gr.Column(visible=False) as dn_khung:
+                        dn_hoi = gr.Markdown()
+                        with gr.Row():
+                            nut_bo_dn = gr.Button("Quay lại", variant="secondary")
+                            nut_xn_dn = gr.Button("Xác nhận", variant="primary")
                     dn_kq = gr.Markdown()
 
     # Chat
@@ -716,11 +752,16 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_xem_bc.click(xem_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_xuat_bc.click(xuat_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)
     nut_train.click(train_lai, da_dang_nhap, [log_train, o_model])
-    dn_ra = [dn_bang, dn_kq, dn_id, dn_ghi_chu]
+    dn_ra = [dn_bang, dn_kq, dn_id, dn_ghi_chu, dn_cho, dn_khung]
     nut_xem_dn.click(xem_don_qt, [da_dang_nhap, dn_chi_cho], [dn_bang, dn_kq])
     dn_chi_cho.input(xem_don_qt, [da_dang_nhap, dn_chi_cho], [dn_bang, dn_kq])
-    nut_duyet_dn.click(duyet_don, [da_dang_nhap, dn_chi_cho, dn_id, dn_ghi_chu], dn_ra)
-    nut_tu_choi_dn.click(tu_choi_don, [da_dang_nhap, dn_chi_cho, dn_id, dn_ghi_chu], dn_ra)
+    dn_hoi_ra = [dn_cho, dn_khung, dn_hoi, nut_xn_dn, dn_kq]
+    nut_duyet_dn.click(hoi_duyet, [da_dang_nhap, dn_id, dn_ghi_chu], dn_hoi_ra)
+    nut_tu_choi_dn.click(hoi_tu_choi, [da_dang_nhap, dn_id, dn_ghi_chu], dn_hoi_ra)
+    nut_xn_dn.click(xac_nhan_don, [da_dang_nhap, dn_chi_cho, dn_cho], dn_ra)
+    nut_bo_dn.click(bo_xac_nhan, None, [dn_cho, dn_khung])
+    for o in (dn_id, dn_ghi_chu):  # sửa ô nhập thì khung xác nhận cũ không còn đúng
+        o.input(bo_xac_nhan, None, [dn_cho, dn_khung])
 
 
 if __name__ == "__main__":

@@ -104,7 +104,7 @@ def test_khong_cho_vuot_phep_nam_tinh_ca_don_cho_duyet(p):
 
 def test_don_bi_tu_choi_hoac_huy_tra_lai_ngay_phep(p):
     _gui(p, "nghi_phep", "07/12/2026", "18/12/2026")
-    assert xn.xu_ly_don(1, False, "", p["don"])[0]
+    assert xn.xu_ly_don(1, False, "thiếu người", p["don"])[0]
     assert xn.phep_da_dung(xn.doc_don(p["don"]), "NV001", 2026) == 0
 
 
@@ -153,12 +153,70 @@ def test_duyet_va_tu_choi(p):
     _gui(p, "nghi_phep", "21/12/2026")
     _gui(p, "den_muon", "15/12/2026", gio="9:30")
     assert xn.xu_ly_don("1", True, "  ok   nhé ", p["don"])[0]
-    assert xn.xu_ly_don(2, False, "", p["don"])[0]
+    assert xn.xu_ly_don(2, False, "thiếu người", p["don"])[0]
     ds = {d["id"]: d for d in xn.doc_don(p["don"])}
     assert (ds[1]["trang_thai"], ds[1]["ghi_chu"]) == ("da_duyet", "ok nhé")
     assert ds[2]["trang_thai"] == "tu_choi"
-    # Đã xử lý thì không xử lý lại
-    assert not xn.xu_ly_don(1, False, "", p["don"])[0]
+    assert not xn.xu_ly_don(1, True, "", p["don"])[0]  # đã duyệt rồi
+
+
+def test_tu_choi_phai_co_ly_do(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    ok, tb = xn.xu_ly_don(1, False, "  ", p["don"])
+    assert not ok and "lý do" in tb
+    assert xn.doc_don(p["don"])[0]["trang_thai"] == "cho_duyet"
+
+
+def test_doi_quyet_dinh_va_luu_lich_su(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    xn.xu_ly_don(1, True, "bấm nhầm", p["don"])
+    assert xn.xu_ly_don(1, False, "thiếu người", p["don"])[0]
+    d = xn.doc_don(p["don"])[0]
+    assert (d["trang_thai"], d["ghi_chu"]) == ("tu_choi", "thiếu người")
+    assert [(x["trang_thai"], x["ghi_chu"]) for x in d["lich_su"]] == [("da_duyet", "bấm nhầm")]
+    assert xn.xu_ly_don(1, True, "", p["don"])[0]  # đổi lại lần nữa vẫn được
+    assert len(xn.doc_don(p["don"])[0]["lich_su"]) == 2
+
+
+def test_khong_duyet_lai_khi_da_co_don_khac_trung_ngay(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    xn.xu_ly_don(1, False, "thiếu người", p["don"])
+    assert _gui(p, "nghi_khong_luong", "21/12/2026")[1]
+    ok, tb = xn.xu_ly_don(1, True, "", p["don"])
+    assert not ok and "#2" in tb
+
+
+def test_khong_duyet_lai_khi_het_phep(p):
+    _gui(p, "nghi_phep", "15/12/2026")
+    xn.xu_ly_don(1, False, "thiếu người", p["don"])
+    assert _gui(p, "nghi_phep", "16/12/2026", "31/12/2026")[1]  # dùng hết 12 ngày
+    ok, tb = xn.xu_ly_don(1, True, "", p["don"])
+    assert not ok and "0 ngày phép" in tb
+
+
+def test_khong_xu_ly_don_da_huy(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    xn.huy_don("NV001", "1234", 1, p["nv"], p["don"])
+    assert not xn.xu_ly_don(1, True, "", p["don"])[0]
+
+
+def test_xem_truoc_khong_ghi_va_chan_don_vua_doi(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    cho, tb = xn.xem_truoc_xu_ly("1", False, "thiếu người", p["don"])
+    assert "TỪ CHỐI" in tb and "Nguyễn Văn A" in tb and "thiếu người" in tb
+    assert xn.doc_don(p["don"])[0]["trang_thai"] == "cho_duyet"
+    xn.xu_ly_don(1, True, "", p["don"])  # người khác duyệt trước khi mình xác nhận
+    ok, tb = xn.xu_ly_don(cho["id"], cho["chap_nhan"], cho["ghi_chu"], p["don"], cho["dang_la"])
+    assert not ok and "vừa chuyển" in tb
+    assert "đổi quyết định" in xn.xem_truoc_xu_ly(1, False, "x", p["don"])[1]
+    assert xn.xem_truoc_xu_ly(1, False, "", p["don"])[0] is None
+
+
+def test_trung_ngay_voi_don_da_duyet_thi_nhac_lien_he_quan_ly(p):
+    _gui(p, "nghi_phep", "21/12/2026")
+    assert "Hủy đơn đó" in _gui(p, "den_muon", "21/12/2026", gio="9:30")[2]
+    xn.xu_ly_don(1, True, "", p["don"])
+    assert "liên hệ quản lý" in _gui(p, "den_muon", "21/12/2026", gio="9:30")[2]
 
 
 @pytest.mark.parametrize("id_don", ["", "abc", 99])

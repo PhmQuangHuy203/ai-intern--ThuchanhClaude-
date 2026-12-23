@@ -1,8 +1,8 @@
 """Tách thông tin đơn nghỉ từ câu chat: "mai em xin nghỉ phép 2 ngày vì con ốm" -> loại, từ ngày, đến ngày, lý do.
 
 Dùng quy tắc (regex trên chuỗi bỏ dấu), không dùng model, nên gõ không dấu cũng được và không cần train lại.
-Chỉ nhận câu XIN nghỉ / đến muộn có ngày cụ thể (`trich` trả về None với câu khác, để model trả lời như cũ).
-Module này không gửi đơn: app điền sẵn vào tab Xin nghỉ, nhân viên kiểm tra, nhập PIN rồi tự gửi.
+`trich` chỉ nhận câu XIN nghỉ / đến muộn; câu khác trả về None để model trả lời như cũ.
+Thiếu loại nghỉ, ngày, giờ đến hay lý do thì `tiep_nhan` hỏi lại từng thông tin, đơn dở nhớ trong ctx["don"].
 Không bao giờ tách mã PIN từ câu chat.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 
 import config
 from preprocess import remove_accents
-from xin_nghi import LOAI, LUI_TOI_DA, MAX_LY_DO, so_ngay_lam
+from xin_nghi import LOAI, LUI_TOI_DA, MAX_LY_DO, MAX_SO_NGAY, so_ngay_lam
 
 # ---- Nhận ra câu xin nghỉ ----
 # "nghỉ việc", "nghỉ trưa", "nghỉ thai sản"... là chủ đề khác, không phải đơn ở tab Xin nghỉ
@@ -21,12 +21,17 @@ _NGHI = re.compile(r"\bnghi\b(?! (?:viec(?! (?:rieng|nha|gia dinh))|trua|bu|huu|
 # "toi muon" bỏ dấu có thể là "tôi muốn", nên "tới muộn" chỉ nhận khi gõ có dấu (_TOI_MUON)
 _TOI_MUON = re.compile(r"\btới muộn\b")
 _MUON = re.compile(r"\b(?:den|di|vao|toi(?= tre| lam| cong ty| van phong))(?: lam| cong ty| ca| van phong)? (?:muon|tre)\b")
-_XIN = re.compile(r"\b(?:xin|muon|can|se|dinh|phai|dang ky|tao don|lam don|cho (?:em|e|toi|minh|chau|con)|duoc khong)\b")
+_XIN = re.compile(r"\b(?:xin|muon|can(?= nghi| den| di)|se|dinh|phai|dang ky|tao don|lam don|cho (?:em|e|toi|minh|chau|con)|duoc khong)\b")
 _CHU_THE_NGHI = re.compile(r"\b(?:toi|em|e|minh|chau) nghi\b")
 # Câu hỏi quy định / tra cứu / hủy đơn: không phải xin nghỉ
 _CAU_HOI = re.compile(
     r"\b(?:bao nhieu|bao lau|may (?:ngay|gio|lan|hom)|the nao|ntn|lam sao|o dau|cho ai|giay to|co sao|co phai|co can|sao khong|thi sao"
-    r"|bi (?:phat|tru)|tru luong|duyet chua|duoc duyet|con phep|huy|khong nghi|khong xin|lo (?:di|den))\b|\bchua\W*$")
+    r"|hoi ve|che do|quy dinh|thu tuc|bi (?:phat|tru)|tru luong|duyet chua|duoc duyet|con phep|huy|khong nghi|khong xin|lo (?:di|den))\b|\bchua\W*$")
+
+# "xin phép nghỉ mai" là lời xin, không phải loại đơn "nghỉ phép"
+_XIN_PHEP = re.compile(r"\bxin phep\b")
+LUU_Y_NUA_NGAY = "Đơn tính theo cả ngày, chưa hỗ trợ nghỉ nửa buổi; hãy ghi rõ buổi nghỉ trong lý do."
+LUU_Y_NGAY_ROI = "Các ngày không liền nhau thì gửi mỗi đợt một đơn; mình mới điền đợt đầu tiên."
 
 # ---- Ngày ----
 _SO = {"mot": 1, "hai": 2, "ba": 3, "bon": 4, "nam": 5}
@@ -251,61 +256,225 @@ def _gon(chu: str) -> str:
         chu = moi
 
 
-def trich(cau: str, hom_nay: date | None = None) -> dict | None:
-    """Tách thông tin từ câu xin nghỉ. Không phải câu xin nghỉ có ngày cụ thể -> None.
-
-    Kết quả: loai, tu_ngay, den_ngay (dd/mm/yyyy, '' nếu một ngày), gio_den, ly_do, ma ('' nếu không có),
-    luu_y (danh sách điều người dùng cần kiểm tra).
-    """
-    hom_nay = hom_nay or datetime.now(config.GIO_VN).date()
+def _chuan(cau: str) -> tuple[str, str]:
+    """(câu gốc gọn khoảng trắng, câu bỏ dấu chữ thường) có cùng độ dài để dùng chung vị trí."""
     goc = " ".join(unicodedata.normalize("NFC", cau or "").split())
     kd = remove_accents(goc).lower()
-    if len(kd) != len(goc):  # ký tự lạ làm lệch vị trí: dùng luôn chuỗi bỏ dấu
-        goc = kd
+    return (goc if len(goc) == len(kd) else kd), kd  # ký tự lạ làm lệch vị trí: dùng luôn chuỗi bỏ dấu
+
+
+def _dat_ngay(tt: dict, kd: str, goc: str, hom_nay: date) -> str:
+    """Tìm ngày và số ngày nghỉ trong câu, ghi vào `tt`. Trả về câu đã che phần ngày."""
+    de_tim = kd.replace("1/2 ngay", "nua ngay")  # "1/2 ngày" không phải mùng 1 tháng 2 (giữ nguyên độ dài)
+    tu, den, che, bo_ngay = _tim_ngay(de_tim, goc.lower(), hom_nay)
+    den_muon = tt["loai"] == "den_muon"
+    if not den_muon:
+        m = _SO_NGAY.search(che)
+        if m:
+            tt["so_ngay"] = min(_SO.get(m[1]) or int(m[1]), 30)
+        if tu and den is None and tt["so_ngay"]:
+            den = _them_ngay_lam(tu, tt["so_ngay"])
+        if _NUA_NGAY.search(kd) and LUU_Y_NUA_NGAY not in tt["luu_y"]:
+            tt["luu_y"].append(LUU_Y_NUA_NGAY)
+        if bo_ngay and LUU_Y_NGAY_ROI not in tt["luu_y"]:
+            tt["luu_y"].append(LUU_Y_NGAY_ROI)
+    if tu:
+        tt["tu_ngay"] = f"{tu:%d/%m/%Y}"
+        tt["den_ngay"] = f"{den:%d/%m/%Y}" if den and den != tu and not den_muon else ""
+    return che
+
+
+def trich(cau: str, hom_nay: date | None = None) -> dict | None:
+    """Tách thông tin từ câu xin nghỉ / đến muộn. Câu khác (hỏi quy định, hủy đơn...) -> None.
+
+    Kết quả: loai, ro_loai (người dùng có nói rõ loại không), tu_ngay, den_ngay (dd/mm/yyyy; den_ngay '' nếu
+    một ngày), so_ngay, gio_den, ly_do, ma, luu_y (điều cần kiểm tra). Trường chưa có thì để ''.
+    """
+    hom_nay = hom_nay or datetime.now(config.GIO_VN).date()
+    goc, kd = _chuan(cau)
     muon, nghi = _MUON.search(kd) or _TOI_MUON.search(goc.lower()), _NGHI.search(kd)
     if not (muon or nghi) or _CAU_HOI.search(kd):
         return None
-    # "muon" bỏ dấu có thể là "muộn" hoặc "muốn": bỏ cụm "đến muộn" rồi mới tìm từ xin
-    con_lai = _MUON.sub(" ", kd)
     # "xin nghỉ mai, thứ Hai đến muộn": cụm đứng trước quyết định loại đơn
     den_muon = bool(muon) and (not nghi or muon.start() < nghi.start())
-
-    nua_ngay = _NUA_NGAY.search(kd)
-    de_tim = kd.replace("1/2 ngay", "nua ngay")  # "1/2 ngày" không phải mùng 1 tháng 2 (giữ nguyên độ dài)
-    tu, den, che, bo_ngay = _tim_ngay(de_tim, goc.lower(), hom_nay)
-    if tu is None:
-        return None
-    gio = _tim_gio(che) if den_muon else ""
-    if not (_XIN.search(con_lai) or (gio if den_muon else _CHU_THE_NGHI.search(kd))):
-        return None
-
-    luu_y = []
-    if den_muon:
-        loai, den = "den_muon", None
-    elif "khong luong" in kd:
-        loai = "nghi_khong_luong"
-    else:
-        loai = "nghi_phep"
-        if not re.search(r"\bphep\b", kd):
-            luu_y.append("Bạn chưa nói rõ loại nghỉ nên mình chọn **Nghỉ phép**; đổi lại nếu muốn nghỉ không lương.")
-    if not den_muon:
-        m = _SO_NGAY.search(che)
-        if den is None and m:
-            den = _them_ngay_lam(tu, min(_SO.get(m[1]) or int(m[1]), 30))
-        if nua_ngay:
-            luu_y.append("Đơn tính theo cả ngày, chưa hỗ trợ nghỉ nửa buổi; hãy ghi rõ buổi nghỉ trong lý do.")
-        if bo_ngay:
-            luu_y.append("Các ngày không liền nhau thì gửi mỗi đợt một đơn; mình mới điền đợt đầu tiên.")
+    khong_luong = "khong luong" in kd
     ma = _MA_NV.search(kd)
-    return {
-        "loai": loai,
-        "tu_ngay": f"{tu:%d/%m/%Y}",
-        "den_ngay": f"{den:%d/%m/%Y}" if den and den != tu else "",
-        "gio_den": gio,
-        "ly_do": _tim_ly_do(kd, goc, che, (muon if den_muon else nghi).start()),
-        "ma": f"NV{ma[1]}" if ma else "",
-        "luu_y": luu_y,
-    }
+    tt = {"loai": "den_muon" if den_muon else "nghi_khong_luong" if khong_luong else "nghi_phep",
+          "ro_loai": den_muon or khong_luong or bool(re.search(r"\bphep\b", _XIN_PHEP.sub(" ", kd))),
+          "tu_ngay": "", "den_ngay": "", "so_ngay": 0, "gio_den": "", "ly_do": "",
+          "ma": f"NV{ma[1]}" if ma else "", "luu_y": []}
+    che = _dat_ngay(tt, kd, goc, hom_nay)
+    if den_muon:
+        tt["gio_den"] = _tim_gio(che)
+    # "muon" bỏ dấu có thể là "muộn" hoặc "muốn": bỏ cụm "đến muộn" rồi mới tìm từ xin
+    con_lai = _MUON.sub(" ", kd)
+    if not _XIN.search(con_lai):
+        # Không có từ xin: chỉ nhận khi đã rõ ngày, vd "mai em nghỉ nhé", "mai em đến muộn 30 phút"
+        if not tt["tu_ngay"] or not (tt["gio_den"] if den_muon else _CHU_THE_NGHI.search(kd)):
+            return None
+    tt["ly_do"] = _tim_ly_do(kd, goc, che, (muon if den_muon else nghi).start())
+    return tt
+
+
+# ---- Hỏi lại thông tin còn thiếu ----
+# Đơn đang làm dở nằm ở ctx["don"] (riêng từng phiên chat). Mỗi lượt chỉ hỏi một thông tin.
+LUA_CHON_LOAI = (LOAI["nghi_phep"], LOAI["nghi_khong_luong"])
+_HUY = re.compile(r"(?:thoi )?(?:huy|huy bo|huy don|dung lai|bo qua|thoi|khong (?:xin|can|nghi)(?: nua)?)"
+                  r"(?: (?:di|nhe|nha|a|ban))*[\s.!]*")
+# Câu hỏi chen ngang khi đang làm đơn ("wifi là gì?"): để bot trả lời rồi hỏi tiếp
+_HOI_XEN = re.compile(r"\?\s*$|\b(?:gi|the nao|ntn|sao|o dau|cho ai|bao nhieu|bao lau|khong|chua)[\s.!]*$|\bbao nhieu\b")
+
+
+def _la_hoi_xen(kd: str) -> bool:
+    """Bỏ hết đuôi lịch sự ("được không ạ?") rồi mới xét, để "việc riêng được không ạ?" vẫn là câu trả lời."""
+    while (gon := _DUOI.sub("", kd)) != kd:
+        kd = gon
+    return bool(_HOI_XEN.search(kd))
+
+
+def thieu(tt: dict) -> str | None:
+    """Trường còn thiếu cần hỏi tiếp theo; đủ rồi thì None."""
+    if not tt["ro_loai"]:
+        return "loai"
+    if not tt["tu_ngay"]:
+        return "tu_ngay"
+    if tt["loai"] == "den_muon" and not tt["gio_den"]:
+        return "gio_den"
+    return None if tt["ly_do"] else "ly_do"
+
+
+def cau_hoi(tt: dict) -> str:
+    """Câu hỏi cho trường còn thiếu."""
+    truong = thieu(tt)
+    if truong == "loai":
+        return f"Bạn muốn xin **1. {LUA_CHON_LOAI[0]}** hay **2. {LUA_CHON_LOAI[1]}**?"
+    if truong == "tu_ngay":
+        if tt["loai"] == "den_muon":
+            return "Bạn đến muộn **ngày nào**? (ví dụ: mai, thứ Hai, 25/12)"
+        if tt["so_ngay"]:
+            return f"Bạn nghỉ {tt['so_ngay']} ngày, **bắt đầu từ ngày nào**? (ví dụ: mai, thứ Hai tuần sau, 25/12)"
+        return "Bạn nghỉ **từ ngày nào đến ngày nào**? (ví dụ: mai, 25/12, từ 25/12 đến 28/12)"
+    if truong == "gio_den":
+        return "Bạn dự kiến **mấy giờ đến**? (ví dụ: 9h30, hoặc muộn 30 phút)"
+    return "**Lý do** của bạn là gì? (ví dụ: con ốm, về quê)"
+
+
+def _kiem_tra(tt: dict, hom_nay: date) -> str:
+    """Bỏ ngày / giờ mà tab Xin nghỉ chắc chắn từ chối để hỏi lại ngay. Trả về lời giải thích ('' nếu ổn)."""
+    if tt["tu_ngay"]:
+        tu = datetime.strptime(tt["tu_ngay"], "%d/%m/%Y").date()
+        den = datetime.strptime(tt["den_ngay"], "%d/%m/%Y").date() if tt["den_ngay"] else tu
+        loi = ""
+        if den < tu:
+            loi = "Ngày kết thúc đang trước ngày bắt đầu."
+        elif tu < hom_nay - timedelta(days=LUI_TOI_DA):
+            loi = f"Chỉ gửi bù được đơn trong vòng {LUI_TOI_DA} ngày đã qua."
+        elif (den - tu).days + 1 > MAX_SO_NGAY:
+            loi = f"Một đơn nghỉ tối đa {MAX_SO_NGAY} ngày, bạn tách thành nhiều đơn nhé."
+        elif so_ngay_lam(tu, den) == 0:
+            loi = f"{_co_thu(tt['tu_ngay'])} rơi vào cuối tuần, không cần xin."
+        if loi:
+            tt["tu_ngay"] = tt["den_ngay"] = ""
+            return loi
+    if tt["gio_den"]:
+        gio = datetime.strptime(tt["gio_den"], "%H:%M").time()
+        if not config.GIO_VAO_CA < gio < config.GIO_TAN_CA:
+            loi = (f"Giờ đến phải sau {config.GIO_VAO_CA:%H:%M} và trước {config.GIO_TAN_CA:%H:%M}, "
+                   f"mình đang hiểu là {tt['gio_den']}.")
+            tt["gio_den"] = ""
+            return loi
+    return ""
+
+
+def _bo_sung(tt: dict, cau: str, hom_nay: date) -> bool:
+    """Đọc câu trả lời cho trường đang hỏi, ghi vào `tt`. Trả về có thêm được thông tin nào không."""
+    truong, truoc = thieu(tt), dict(tt)
+    goc, kd = _chuan(cau)
+    if truong == "ly_do":
+        moi = trich(cau, hom_nay)  # "em xin nghỉ vì con ốm" -> chỉ lấy "con ốm"
+        chu = (moi or {}).get("ly_do") or _gon(re.sub(r"^(?:(?:lý do|lí do|ly do)(?: là| la)?|bởi vì|tại vì|vì|vi|do)\b[\s:]*",
+                                                      "", goc, flags=re.I))
+        if re.search(r"[^\W\d_]", chu):
+            tt["ly_do"] = chu
+        return bool(tt["ly_do"])
+    if truong == "loai":
+        if "khong luong" in kd or re.fullmatch(r"(?:so )?2\W*", kd):
+            tt.update(loai="nghi_khong_luong", ro_loai=True)
+        elif re.search(r"\bphep\b", _XIN_PHEP.sub(" ", kd)) or re.fullmatch(r"(?:so )?1\W*", kd):
+            tt.update(loai="nghi_phep", ro_loai=True)
+        if re.fullmatch(r"(?:so )?[12]\W*", kd):
+            return True
+    if truong == "tu_ngay":  # trả lời gọn: "25", "25 đến 27"
+        m = re.fullmatch(rf"(?:tu )?(?:ngay )?(\d{{1,2}})(?:\s*{_NOI}\s*(?:ngay )?(\d{{1,2}}))?\W*", kd)
+        if m:
+            goc = kd = f"ngay {m[1]}" + (f" den ngay {m[2]}" if m[2] else "")
+    if truong == "gio_den":
+        m = re.fullmatch(r"(?:luc |khoang |tam )*(\d{1,2})\W*", kd)
+        if m:
+            goc = kd = f"{m[1]}h"
+        elif re.match(r"(?:khoang |tam )?(?:nua tieng|\d+ ?(?:phut|p|tieng)\b|(?:mot|hai|ba) tieng)", kd):
+            goc = kd = "muon " + kd  # "30 phút" -> muộn 30 phút
+    che = _dat_ngay(tt, kd, goc, hom_nay)
+    if tt["loai"] == "den_muon":
+        tt["gio_den"] = _tim_gio(che) or tt["gio_den"]
+    tt["ly_do"] = tt["ly_do"] or _tim_ly_do(kd, goc, che, 0)
+    return any(tt[k] != truoc[k] for k in truoc)
+
+
+def _da_co(tt: dict) -> str:
+    """Một dòng nhắc các thông tin đã ghi nhận."""
+    y = [LOAI[tt["loai"]]] if tt["ro_loai"] else []
+    if tt["tu_ngay"]:
+        y.append(_co_thu(tt["tu_ngay"]) + (f" đến {_co_thu(tt['den_ngay'])}" if tt["den_ngay"] else ""))
+    if tt["gio_den"]:
+        y.append(f"đến lúc {tt['gio_den']}")
+    if tt["ly_do"]:
+        y.append(f"lý do: {tt['ly_do']}")
+    return f"Mình ghi nhận: {' · '.join(y)}." if y else "Mình giúp bạn làm đơn nhé."
+
+
+def _phan_hoi(tt: dict, ctx: dict, hom_nay: date) -> str:
+    """Còn thiếu thì lưu đơn dở vào ctx và hỏi tiếp; đủ thì tóm tắt và bỏ đơn dở."""
+    loi = _kiem_tra(tt, hom_nay)
+    if thieu(tt) is None:
+        ctx.pop("don", None)
+        return tom_tat(tt)
+    ctx["don"] = tt
+    return "\n\n".join(x for x in (_da_co(tt), f"⚠️ {loi}" if loi else "", cau_hoi(tt)) if x)
+
+
+def tiep_nhan(cau: str, ctx: dict, hom_nay: date | None = None) -> tuple[str, dict | None] | None:
+    """Xử lý một tin nhắn: đơn mới, hoặc câu trả lời cho đơn đang làm dở trong ctx["don"].
+
+    Trả về (câu trả lời, thông tin đơn để điền tab Xin nghỉ hoặc None nếu không đổi).
+    Không liên quan tới đơn, kể cả câu hỏi chen ngang -> None (app để model trả lời rồi nối `nhac_lai`).
+    """
+    hom_nay = hom_nay or datetime.now(config.GIO_VN).date()
+    don = ctx.get("don")
+    if don is None:
+        tt = trich(cau, hom_nay)
+        return (_phan_hoi(tt, ctx, hom_nay), tt) if tt else None
+    _, kd = _chuan(cau)
+    if _HUY.fullmatch(kd):
+        ctx.pop("don")
+        return "Mình đã dừng làm đơn, chưa có đơn nào được gửi. Cần xin nghỉ thì bạn cứ nhắn lại nhé.", None
+    moi = trich(cau, hom_nay)
+    if moi and moi["ro_loai"] and moi["tu_ngay"]:  # nhắn lại cả câu xin nghỉ đầy đủ: làm đơn mới
+        moi["ly_do"] = moi["ly_do"] or don["ly_do"]
+        moi["ma"] = moi["ma"] or don["ma"]
+        return _phan_hoi(moi, ctx, hom_nay), moi
+    if not moi and _la_hoi_xen(kd):
+        return None
+    tt = {**don, "luu_y": list(don["luu_y"])}
+    if not _bo_sung(tt, cau, hom_nay):
+        return f"Mình chưa nhận ra thông tin này. {cau_hoi(don)}\n\n(Nhắn **hủy** nếu không làm đơn nữa.)", None
+    return _phan_hoi(tt, ctx, hom_nay), tt
+
+
+def nhac_lai(ctx: dict) -> str:
+    """Nối vào sau câu trả lời cho câu hỏi chen ngang, để người dùng biết đơn vẫn đang dở."""
+    don = ctx.get("don")
+    return f"\n\n📝 Đơn của bạn còn dở: {cau_hoi(don)} (Nhắn **hủy** nếu không làm nữa.)" if don else ""
 
 
 def _co_thu(ngay: str) -> str:
@@ -314,19 +483,18 @@ def _co_thu(ngay: str) -> str:
 
 
 def tom_tat(tt: dict) -> str:
-    """Tin nhắn của bot: các trường đã tách, trường còn thiếu và việc cần làm tiếp."""
-    thieu = "_chưa có_"
+    """Tin nhắn khi đơn đã đủ thông tin: các trường đã tách và việc cần làm tiếp."""
     dong = [f"- **Loại đơn:** {LOAI[tt['loai']]}"]
     if tt["loai"] == "den_muon":
-        dong += [f"- **Ngày:** {_co_thu(tt['tu_ngay'])}", f"- **Giờ đến:** {tt['gio_den'] or thieu}"]
+        dong += [f"- **Ngày:** {_co_thu(tt['tu_ngay'])}", f"- **Giờ đến:** {tt['gio_den']}"]
     elif tt["den_ngay"]:
         dong += [f"- **Từ ngày:** {_co_thu(tt['tu_ngay'])}", f"- **Đến ngày:** {_co_thu(tt['den_ngay'])}"]
     else:
         dong.append(f"- **Ngày:** {_co_thu(tt['tu_ngay'])}")
-    dong.append(f"- **Lý do:** {tt['ly_do'] or thieu}")
+    dong.append(f"- **Lý do:** {tt['ly_do']}")
     if tt["ma"]:
         dong.append(f"- **Mã nhân viên:** {tt['ma']}")
-    kq = "Mình tách được thông tin đơn của bạn:\n\n" + "\n".join(dong)
+    kq = "Đã đủ thông tin cho đơn của bạn:\n\n" + "\n".join(dong)
     if tt["luu_y"]:
         kq += "\n\n" + "\n\n".join(f"⚠️ {x}" for x in tt["luu_y"])
     return kq + ("\n\nMình đã điền sẵn vào tab 📝 Xin nghỉ, **đơn chưa được gửi**. Bạn mở tab đó, kiểm tra lại, "
