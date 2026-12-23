@@ -44,6 +44,8 @@ Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa
 3. **Xem đơn của tôi** hiện các đơn và số ngày phép còn lại. Đơn còn chờ duyệt thì tự hủy được bằng mã đơn.
 4. Quản trị mở mục **Đơn xin nghỉ** ở tab Quản trị, nhập mã đơn và bấm **Duyệt** hoặc **Từ chối** (ghi chú không bắt buộc). Đơn lưu ở `logs/xin_nghi.json`.
 
+Có thể nhắn ngay ở tab **Chat**, ví dụ "mai em xin nghỉ phép 2 ngày vì con ốm" hoặc "sáng mai em xin đến muộn 30 phút vì hỏng xe". Bot tách loại đơn, ngày, giờ, lý do rồi điền sẵn vào tab Xin nghỉ; nhân viên kiểm tra, nhập PIN và tự bấm **Gửi đơn**. Câu phải có ngày cụ thể; không gửi mã PIN trong Chat.
+
 ## Kết quả
 
 | | |
@@ -88,4 +90,5 @@ docker compose build                               # sau khi sửa code: service
 | `teach.py` | Tab Quản trị: sửa câu trả lời trong `intents.json`, train lại |
 | `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
 | `xin_nghi.py` | Xin nghỉ: đơn nghỉ phép / nghỉ không lương / xin đến muộn, phép năm, duyệt / từ chối |
+| `trich_don.py` | Tách loại đơn, ngày, giờ, lý do từ câu chat để điền sẵn đơn xin nghỉ |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

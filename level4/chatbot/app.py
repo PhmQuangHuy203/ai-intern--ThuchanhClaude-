@@ -3,7 +3,7 @@
 Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên câu nối tiếp như
 "còn thứ Bảy thì sao?" chỉ dựa vào câu trước của chính người đó.
 
-- Tab "Chat": hỏi đáp.
+- Tab "Chat": hỏi đáp. Câu xin nghỉ có ngày cụ thể thì tách thông tin (`trich_don`) và điền sẵn vào tab "Xin nghỉ".
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Xin nghỉ": nhân viên gửi đơn nghỉ phép / nghỉ không lương / xin đến muộn, xem và hủy đơn của mình.
@@ -25,6 +25,7 @@ import gradio as gr
 import cham_cong as cc
 import config
 import teach
+import trich_don
 import xin_nghi as xn
 from bot import IntentBot, ten_chu_de
 from dataset import load_intents
@@ -42,6 +43,7 @@ VI_DU = [
     "còn thứ Bảy thì sao?",
     "pass wifi cty la gi",
     "tôi muốn xin việc",
+    "mai em xin nghỉ phép 2 ngày vì con ốm",
     "Thời tiết hôm nay thế nào?",
     "hôm nay tôi chấm công chưa?",
     "tháng này tôi đi muộn mấy lần?",
@@ -79,6 +81,8 @@ def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
 
 
 SO_NUT_GOI_Y = 2  # bằng bot.SO_GOI_Y
+# Các ô ở tab Xin nghỉ được điền từ câu chat (khớp thứ tự `o_don` ở phần giao diện). Không có PIN.
+O_DON = ("ma", "loai", "tu_ngay", "den_ngay", "gio_den", "ly_do")
 
 
 def nut_goi_y(ctx: dict) -> list:
@@ -88,24 +92,38 @@ def nut_goi_y(ctx: dict) -> list:
             for i in range(SO_NUT_GOI_Y)]
 
 
+def dien_don(tt: dict | None) -> list:
+    """Cập nhật các ô ở tab Xin nghỉ theo `O_DON`. Trường câu chat không nói tới thì để trống, tránh lẫn với
+    lần điền trước; riêng mã nhân viên thì giữ nguyên. Không có thông tin (None) thì không đổi ô nào."""
+    if tt is None:
+        return [gr.update()] * len(O_DON)
+    return [gr.update() if o == "ma" and not tt["ma"] else gr.update(value=tt[o]) for o in O_DON]
+
+
 def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None = None):
     """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập, cập nhật nút gợi ý.
 
     Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
+    Câu xin nghỉ có ngày cụ thể: tách thông tin, điền sẵn tab Xin nghỉ (không gửi đơn).
     Bấm nút gợi ý cũng đi qua hàm này với tin nhắn là tên chủ đề (bot nhận ra tên chủ đề vừa gợi ý).
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
-        return "", lich_su, ctx, *nut_goi_y(ctx)
+        return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(None)
     tra_cuu = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien)
-    if tra_cuu:
-        ctx.pop("goi_y", None)  # câu tra cứu chấm công là câu hỏi mới: bỏ gợi ý cũ
-    cau_tra_loi = tra_cuu or BOT.reply(tin_nhan, ctx)
+    tt = None if tra_cuu else trich_don.trich(tin_nhan)
+    if tra_cuu or tt:
+        ctx.pop("goi_y", None)  # câu tra cứu chấm công / xin nghỉ là câu mới: bỏ gợi ý cũ
+    if tt:
+        ctx["last_intent"] = "gio_lam_viec" if tt["loai"] == "den_muon" else "nghi_phep"
+        cau_tra_loi = trich_don.tom_tat(tt)
+    else:
+        cau_tra_loi = tra_cuu or BOT.reply(tin_nhan, ctx)
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
     ]
-    return "", lich_su, ctx, *nut_goi_y(ctx)
+    return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(tt)
 
 
 def xoa():
@@ -657,7 +675,8 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
 
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
-    ra = [o_nhap, chat, ctx, *nut_gy]
+    o_don = [xn_ma, xn_loai, xn_tu, xn_den, xn_gio, xn_ly_do]  # khớp thứ tự O_DON
+    ra = [o_nhap, chat, ctx, *nut_gy, *o_don]
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
     for nut in nut_gy:  # nút gợi ý gửi tên chủ đề (nhãn của nút) như một tin nhắn
