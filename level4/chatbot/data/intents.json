@@ -415,12 +415,14 @@
         "huỷ phòng họp đã đặt"
       ],
       "responses": [
-        "Bạn đặt phòng họp qua lịch Outlook: tạo cuộc họp và thêm phòng trong mục Rooms. Phòng nào trống sẽ hiện màu xanh.",
-        "Công ty có 4 phòng họp, lớn nhất là phòng Hà Nội (20 người, có màn hình họp online). Đặt qua lịch Outlook, cần máy chiếu thì báo phòng Hành chính."
+        "Bạn đặt phòng họp ngay ở tab 📅 Phòng họp, hoặc nhắn mình, ví dụ \"đặt phòng họp mai 14h đến 15h cho 6 người\". Lịch phòng trống cũng xem ở tab đó.",
+        "Công ty có 4 phòng họp, lớn nhất là phòng Hà Nội (20 người, có màn hình họp online). Đặt ở tab 📅 Phòng họp, cần máy chiếu thì báo phòng Hành chính."
       ],
       "followups": {
         "máy chiếu": "Máy chiếu mượn ở phòng Hành chính, nhớ ghi sổ mượn và trả trong ngày.",
-        "hủy": "Để hủy, bạn mở cuộc họp trong Outlook và chọn Cancel; phòng sẽ được giải phóng ngay."
+        "hủy": "Để hủy, bạn mở tab 📅 Phòng họp, nhập mã nhân viên + PIN và mã đặt rồi bấm Hủy lượt đặt; phòng sẽ trống lại ngay.",
+        "đổi giờ": "Để đổi giờ, bạn hủy lượt đặt cũ ở tab 📅 Phòng họp rồi đặt lại khung giờ mới.",
+        "bao lâu": "Bạn đặt trước được tối đa 30 ngày, mỗi lượt từ 15 phút đến 4 tiếng trong khung 8:00–18:00. Phòng còn trống thì đặt sát giờ cũng được."
       }
     },
     {
@@ -817,10 +819,10 @@
         "người yêu": "Mình là bot nên chỉ \"yêu\" công việc thôi 😄 Chúc bạn luôn hạnh phúc nhé!",
         "chuyện cười": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé.",
         "chuyện gì vui": "Có anh nhân viên hỏi sếp: \"Em làm việc chăm như máy, sao chưa được tăng lương?\" Sếp đáp: \"Vì máy không đòi tăng lương em ạ!\" 😄 Đùa thôi, công ty xét tăng lương vào tháng 4 hằng năm nhé.",
-        "làm được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
-        "biết làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
-        "có thể làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
-        "giúp được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!",
+        "làm được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!",
+        "biết làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!",
+        "có thể làm gì": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!",
+        "giúp được": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!",
         "mấy giờ": "Bây giờ là {gio}, {thu} ngày {ngay}.",
         "giờ hiện tại": "Bây giờ là {gio}, {thu} ngày {ngay}.",
         "mấy h": "Bây giờ là {gio}, {thu} ngày {ngay}.",
@@ -1047,23 +1049,23 @@
         },
         {
           "cau": "Bạn làm được những gì?",
-          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
         },
         {
           "cau": "bạn làm được gì",
-          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
         },
         {
           "cau": "bot biết làm gì",
-          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
         },
         {
           "cau": "bạn giúp được gì cho tôi",
-          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
         },
         {
           "cau": "bot có thể làm gì",
-          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công và xin nghỉ ở các tab bên cạnh nhé!"
+          "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
         }
       ]
     },

@@ -42,6 +42,15 @@ XIN_NGHI_PATH = LOGS_DIR / "xin_nghi.json"
 NGAY_PHEP_NAM = 12
 BAO_TRUOC_NGAY = 3
 
+# ---- Phòng họp (phong_hop.py) ----
+# Danh sách phòng (tên, sức chứa, thiết bị): sửa file này để thêm / đổi phòng, app đọc lại mỗi lần dùng
+PHONG_HOP_PATH = DATA_DIR / "phong_hop.json"
+# Các lượt đặt phòng
+DAT_PHONG_PATH = LOGS_DIR / "dat_phong.json"
+GIO_PHONG_HOP = (time(8, 0), time(18, 0))  # khung giờ cho đặt phòng
+DAT_PHONG_TRUOC_NGAY = 30                  # đặt trước xa nhất (ngày)
+HOP_PHUT = (15, 240)                       # một lượt đặt ngắn nhất / dài nhất (phút)
+
 # Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
 SEED = int(os.getenv("SEED", "42"))
 # Tỷ lệ tập test (đề bài: 80/20)

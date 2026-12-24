@@ -7,8 +7,10 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Xin nghỉ": nhân viên gửi đơn nghỉ phép / nghỉ không lương / xin đến muộn, xem và hủy đơn của mình.
+- Tab "Phòng họp": xem phòng trống, đặt phòng, hủy lượt đặt của mình. Nhắn "đặt phòng họp mai 14h đến 15h" ở Chat
+  thì bot hỏi phần còn thiếu (`trich_phong`), chọn phòng trống và điền sẵn tab này.
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): train lại và nạp model mới, sửa câu trả lời đang có;
-  quản lý nhân viên chấm công, xem bảng công và xuất Excel, duyệt / từ chối đơn xin nghỉ.
+  quản lý nhân viên chấm công, xem bảng công và xuất Excel, duyệt / từ chối đơn xin nghỉ, xem và hủy lượt đặt phòng.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -24,8 +26,10 @@ import gradio as gr
 
 import cham_cong as cc
 import config
+import phong_hop as ph
 import teach
 import trich_don
+import trich_phong
 import xin_nghi as xn
 from bot import IntentBot, ten_chu_de
 from dataset import load_intents
@@ -44,6 +48,8 @@ VI_DU = [
     "pass wifi cty la gi",
     "tôi muốn xin việc",
     "mai em xin nghỉ phép 2 ngày vì con ốm",
+    "đặt phòng họp mai 14h đến 15h cho 6 người",
+    "chiều nay còn phòng họp nào trống không?",
     "Thời tiết hôm nay thế nào?",
     "hôm nay tôi chấm công chưa?",
     "tháng này tôi đi muộn mấy lần?",
@@ -83,12 +89,16 @@ def tra_cuu_cham_cong(khong_dau: str, nv_phien: dict | None) -> str | None:
 SO_NUT_GOI_Y = 2  # bằng bot.SO_GOI_Y
 # Các ô ở tab Xin nghỉ được điền từ câu chat (khớp thứ tự `o_don` ở phần giao diện). Không có PIN.
 O_DON = ("ma", "loai", "tu_ngay", "den_ngay", "gio_den", "ly_do")
+# Tương tự cho tab Phòng họp (khớp thứ tự `o_phong`)
+O_PHONG = ("ma", "phong", "ngay", "gio_bd", "gio_kt", "so_nguoi", "noi_dung")
 
 
 def nut_goi_y(ctx: dict) -> list:
     """Cập nhật các nút gợi ý: tên chủ đề bot vừa gợi ý, hoặc loại nghỉ khi đang hỏi loại đơn; ẩn nút thừa."""
     don = ctx.get("don")
-    if don:  # đang làm đơn: nút chỉ dùng để chọn loại nghỉ
+    if ctx.get("dat_phong"):
+        nhan = ()
+    elif don:  # đang làm đơn: nút chỉ dùng để chọn loại nghỉ
         nhan = trich_don.LUA_CHON_LOAI if trich_don.thieu(don) == "loai" else ()
     else:
         nhan = [ten_chu_de(t) for t in (ctx.get("goi_y") or {}).get("tags", [])]
@@ -104,33 +114,66 @@ def dien_don(tt: dict | None) -> list:
     return [gr.update() if o == "ma" and not tt["ma"] else gr.update(value=tt[o]) for o in O_DON]
 
 
+def dien_phong(tt: dict | None) -> list:
+    """Cập nhật các ô ở tab Phòng họp theo `O_PHONG`, cùng cách với `dien_don`."""
+    if tt is None:
+        return [gr.update()] * len(O_PHONG)
+    return [gr.update() if o == "ma" and not tt["ma"] else gr.update(value=tt[o] or (None if o == "so_nguoi" else ""))
+            for o in O_PHONG]
+
+
+def _lam_viec(tin_nhan: str, ctx: dict) -> tuple[str, dict | None, dict | None] | None:
+    """Câu xin nghỉ hoặc đặt phòng -> (câu trả lời, điền tab Xin nghỉ, điền tab Phòng họp). Câu khác -> None.
+
+    Mỗi lúc chỉ làm dở một việc: đang làm việc này mà nhắn yêu cầu việc kia thì chuyển sang việc mới và báo lại.
+    """
+    bao = ""
+    if ctx.get("dat_phong") and trich_don.trich(tin_nhan):
+        ctx.pop("dat_phong")
+        bao = "(Mình dừng phần đặt phòng đang dở.)\n\n"
+    elif ctx.get("don") and trich_phong.trich(tin_nhan) and not trich_don.trich(tin_nhan):
+        ctx.pop("don")
+        bao = "(Mình dừng đơn nghỉ đang dở, chưa có đơn nào được gửi.)\n\n"
+    if not ctx.get("dat_phong") and (kq := trich_don.tiep_nhan(tin_nhan, ctx)):
+        if kq[1]:
+            ctx["last_intent"] = "gio_lam_viec" if kq[1]["loai"] == "den_muon" else "nghi_phep"
+        return bao + kq[0], kq[1], None
+    if not ctx.get("don") and (kq := trich_phong.tiep_nhan(tin_nhan, ctx)):
+        ctx["last_intent"] = "phong_hop"
+        return bao + kq[0], None, kq[1]
+    return None
+
+
 def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None = None):
     """Nhận câu hỏi, thêm cặp (người dùng, bot) vào lịch sử, xóa ô nhập, cập nhật nút gợi ý.
 
     Câu hỏi trạng thái chấm công của chính mình được trả lời từ dữ liệu chấm công, không qua model.
     Câu xin nghỉ: tách thông tin, hỏi lại từng thông tin còn thiếu, điền sẵn tab Xin nghỉ (không gửi đơn).
+    Câu đặt phòng họp cũng vậy với tab Phòng họp; câu hỏi phòng trống trả lời theo lịch đặt thật.
     Bấm nút gợi ý cũng đi qua hàm này với tin nhắn là tên chủ đề (bot nhận ra tên chủ đề vừa gợi ý).
     """
     tin_nhan = (tin_nhan or "").strip()
     if not tin_nhan:
-        return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(None)
+        return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(None), *dien_phong(None)
     tra_cuu = tra_cuu_cham_cong(normalize_no_accents(tin_nhan), nv_phien)
-    don = None if tra_cuu else trich_don.tiep_nhan(tin_nhan, ctx)
-    tt = None
-    if tra_cuu or don:
-        ctx.pop("goi_y", None)  # câu tra cứu chấm công / làm đơn là câu mới: bỏ gợi ý cũ
-    if don:
-        cau_tra_loi, tt = don
-        if tt:
-            ctx["last_intent"] = "gio_lam_viec" if tt["loai"] == "den_muon" else "nghi_phep"
+    viec = None if tra_cuu else _lam_viec(tin_nhan, ctx)
+    if not tra_cuu and not viec:
+        tra_cuu = trich_phong.tra_cuu(tin_nhan)
+        if tra_cuu:
+            ctx["last_intent"] = "phong_hop"
+    if tra_cuu or viec:
+        ctx.pop("goi_y", None)  # câu tra cứu / làm đơn / đặt phòng là câu mới: bỏ gợi ý cũ
+    tt = tt_phong = None
+    if viec:
+        cau_tra_loi, tt, tt_phong = viec
     else:
-        # Đang làm đơn dở mà hỏi chuyện khác: trả lời rồi nhắc lại câu hỏi của đơn
-        cau_tra_loi = (tra_cuu or BOT.reply(tin_nhan, ctx)) + trich_don.nhac_lai(ctx)
+        # Đang làm dở mà hỏi chuyện khác: trả lời rồi nhắc lại câu hỏi còn dở
+        cau_tra_loi = ((tra_cuu or BOT.reply(tin_nhan, ctx)) + trich_don.nhac_lai(ctx) + trich_phong.nhac_lai(ctx))
     lich_su = lich_su + [
         {"role": "user", "content": tin_nhan},
         {"role": "assistant", "content": cau_tra_loi},
     ]
-    return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(tt)
+    return "", lich_su, ctx, *nut_goi_y(ctx), *dien_don(tt), *dien_phong(tt_phong)
 
 
 def xoa():
@@ -261,6 +304,69 @@ def xem_don_cua_toi(ma, pin, nv_phien):
 def huy_don(ma, pin, id_don, nv_phien):
     nv, ok, tb = xn.huy_don(ma, pin, id_don)
     return tb, "", _bang_cua_toi(nv), (_nho(ma) if nv else nv_phien), ("" if ok else gr.update())
+
+
+# ---- Tab Phòng họp ----
+
+def _ngay_xem(ngay: str):
+    """Ngày đang xem lịch; để trống là hôm nay, sai dạng là None."""
+    return ph.doc_ngay(ngay) if (ngay or "").strip() else ph.bay_gio_vn().date()
+
+
+def xem_lich_phong(ngay: str):
+    d = _ngay_xem(ngay)
+    if d is None:
+        return gr.update(), "Ngày chưa đúng dạng, hãy nhập kiểu 24/12/2026."
+    return ph.bang_lich(d), f"Lịch phòng họp {config.THU[d.weekday()]}, {d:%d/%m/%Y}."
+
+
+def _bang_dat_cua(nv: dict | None):
+    """Sau khi đặt / hủy: hiện lại các lượt đặt sắp tới của người đó."""
+    if nv is None:
+        return gr.update()
+    ds = ph.sap_toi(ma=nv["ma"])
+    return gr.update(value=ph.bang_dat(ds), visible=bool(ds))
+
+
+def _lich_moi(ngay: str):
+    d = _ngay_xem(ngay)
+    return ph.bang_lich(d) if d else gr.update()
+
+
+def dat_phong(ma, pin, phong, ngay, gio_bd, gio_kt, so_nguoi, noi_dung, ngay_xem, nv_phien):
+    nv, ok, tb = ph.dat_phong(ma, pin, phong, ngay, gio_bd, gio_kt, so_nguoi, noi_dung)
+    xoa_o = "" if ok else gr.update()
+    if ok:
+        ngay_xem = ngay  # chuyển lịch sang ngày vừa đặt để thấy lượt đặt
+    return (tb, "", _bang_dat_cua(nv), (_nho(ma) if nv else nv_phien), ngay_xem, _lich_moi(ngay_xem),
+            xoa_o, xoa_o, xoa_o, (None if ok else gr.update()), xoa_o)
+
+
+def xem_dat_cua_toi(ma, pin, nv_phien):
+    nv, tb, ds = ph.dat_cua_toi(ma, pin)
+    return tb, "", gr.update(value=ph.bang_dat(ds), visible=bool(ds)), (_nho(ma) if nv else nv_phien)
+
+
+def huy_dat(ma, pin, id_dat, ngay_xem, nv_phien):
+    nv, ok, tb = ph.huy_dat(ma, pin, id_dat)
+    return tb, "", _bang_dat_cua(nv), (_nho(ma) if nv else nv_phien), _lich_moi(ngay_xem), ("" if ok else gr.update())
+
+
+# ---- Quản trị: đặt phòng ----
+
+def xem_dat_qt(da_dang_nhap: bool):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP
+    ds = ph.sap_toi()
+    return ph.bang_dat(ds), ("" if ds else "Không có lượt đặt nào sắp tới.")
+
+
+def huy_dat_qt(da_dang_nhap: bool, id_dat, ly_do: str):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP, gr.update(), gr.update()
+    ok, tb = ph.huy_quan_tri(id_dat, ly_do)
+    xoa_o = "" if ok else gr.update()
+    return ph.bang_dat(ph.sap_toi()), tb, xoa_o, xoa_o
 
 
 # ---- Quản trị: đơn xin nghỉ ----
@@ -515,7 +621,7 @@ ANH_BOT = AVATAR_BOT
 THUONG_HIEU = f"""
 <div id="thuong-hieu">
   <img src="{ANH_BOT}" alt="">
-  <div><div class="ten">Trợ lý nội bộ</div><div class="phu">Hỏi đáp · Chấm công · Xin nghỉ</div></div>
+  <div><div class="ten">Trợ lý nội bộ</div><div class="phu">Hỏi đáp · Chấm công · Xin nghỉ · Phòng họp</div></div>
 </div>
 """
 
@@ -536,7 +642,9 @@ DAU_CHAM_CONG = dau_the("Chấm công", f"Giờ chuẩn {config.GIO_VAO_CA:%H:%M
                                      f"nghỉ trưa {config.NGHI_TRUA[0]:%H:%M} – {config.NGHI_TRUA[1]:%H:%M}")
 DAU_XIN_NGHI = dau_the("Xin nghỉ", f"{config.NGAY_PHEP_NAM} ngày phép mỗi năm · "
                                    f"nghỉ phép báo trước {config.BAO_TRUOC_NGAY} ngày làm việc")
-DAU_QUAN_TRI = dau_the("Quản trị", "Model, câu trả lời, nhân viên, bảng công và đơn xin nghỉ")
+DAU_PHONG_HOP = dau_the("Phòng họp", f"Đặt trong khung {config.GIO_PHONG_HOP[0]:%H:%M} – {config.GIO_PHONG_HOP[1]:%H:%M} · "
+                                     f"mỗi lượt tối đa {config.HOP_PHUT[1] // 60} tiếng")
+DAU_QUAN_TRI = dau_the("Quản trị", "Model, câu trả lời, nhân viên, bảng công, đơn xin nghỉ và phòng họp")
 
 theme = gr.themes.Soft(
     primary_hue="cyan", neutral_hue="slate", radius_size="lg",
@@ -630,6 +738,36 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             xn_kq = gr.Markdown()
             xn_bang = gr.Dataframe(headers=xn.COT_DON, interactive=False, visible=False, wrap=True)
 
+    with gr.Tab("📅 Phòng họp") as tab_phong:
+        with gr.Column(elem_id="the-phong-hop", elem_classes=["the", "the-rong"]):
+            gr.HTML(DAU_PHONG_HOP, elem_classes=["khoi-dau"], padding=False)
+            muc("Lịch phòng")
+            with gr.Row(elem_classes=["hang-day"]):
+                ph_ngay_xem = gr.Textbox(label="Ngày cần xem", placeholder="Trống là hôm nay, VD: 24/12/2026", scale=3)
+                nut_lich = gr.Button("🔍 Xem phòng trống", variant="secondary", scale=1)
+            ph_lich_kq = gr.Markdown()
+            ph_lich = gr.Dataframe(headers=ph.COT_LICH, interactive=False, wrap=True)
+            muc("Đặt phòng")
+            with gr.Row():
+                ph_ma = gr.Textbox(label="Mã nhân viên", placeholder="VD: NV001")
+                ph_pin = gr.Textbox(label="Mã PIN", type="password", placeholder="4–6 chữ số", max_length=6)
+                ph_phong = gr.Dropdown([("Tự chọn phòng vừa đủ chỗ", "")] + [(ph.nhan_phong(p), p["ma"])
+                                       for p in ph.ds_phong()], value="", label="Phòng")
+            with gr.Row():
+                ph_ngay = gr.Textbox(label="Ngày", placeholder="VD: 24/12/2026")
+                ph_bd = gr.Textbox(label="Từ giờ", placeholder="VD: 14:00")
+                ph_kt = gr.Textbox(label="Đến giờ", placeholder="VD: 15:30")
+                ph_so = gr.Number(label="Số người", value=None, precision=0, minimum=0)
+            ph_nd = gr.Textbox(label="Nội dung họp", max_length=ph.MAX_NOI_DUNG, placeholder="VD: họp dự án")
+            nut_dat = gr.Button("Đặt phòng", variant="primary")
+            muc("Lượt đặt của tôi")
+            nut_dat_toi = gr.Button("📋 Xem các lượt đặt sắp tới của tôi", variant="secondary")
+            with gr.Row(elem_classes=["hang-day"]):
+                ph_id_huy = gr.Textbox(label="Hủy lượt đặt (cần mã nhân viên + PIN ở trên)", placeholder="Mã đặt, VD: 3", scale=3)
+                nut_huy_dat = gr.Button("Hủy lượt đặt", variant="stop", scale=1, min_width=110)
+            ph_kq = gr.Markdown()
+            ph_bang = gr.Dataframe(headers=ph.COT_DAT, interactive=False, visible=False, wrap=True)
+
     with gr.Tab("⚙️ Quản trị"):
         with gr.Column(elem_id="the-quan-tri", elem_classes=["the", "the-rong"]):
             gr.HTML(DAU_QUAN_TRI, elem_classes=["khoi-dau"], padding=False)
@@ -709,10 +847,22 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                             nut_xn_dn = gr.Button("Xác nhận", variant="primary")
                     dn_kq = gr.Markdown()
 
+                with gr.Accordion("📅 Đặt phòng họp", open=False):
+                    gr.Markdown("Các lượt đặt sắp tới. Hủy thì phải ghi lý do; hãy báo cho người đặt vì app chưa gửi thông báo.",
+                                elem_classes=["ghi-chu"])
+                    nut_xem_dp = gr.Button("Xem lượt đặt", variant="secondary")
+                    dp_bang = gr.Dataframe(headers=ph.COT_DAT, interactive=False, wrap=True, label="Lượt đặt sắp tới")
+                    with gr.Row(elem_classes=["hang-day"]):
+                        dp_id = gr.Textbox(label="Mã đặt", placeholder="VD: 3", scale=1)
+                        dp_ly_do = gr.Textbox(label="Lý do hủy (bắt buộc)", scale=3)
+                        nut_huy_dp = gr.Button("Hủy lượt đặt", variant="stop", scale=1)
+                    dp_kq = gr.Markdown()
+
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
     o_don = [xn_ma, xn_loai, xn_tu, xn_den, xn_gio, xn_ly_do]  # khớp thứ tự O_DON
-    ra = [o_nhap, chat, ctx, *nut_gy, *o_don]
+    o_phong = [ph_ma, ph_phong, ph_ngay, ph_bd, ph_kt, ph_so, ph_nd]  # khớp thứ tự O_PHONG
+    ra = [o_nhap, chat, ctx, *nut_gy, *o_don, *o_phong]
     o_nhap.submit(tra_loi, vao, ra)
     nut_gui.click(tra_loi, vao, ra)
     for nut in nut_gy:  # nút gợi ý gửi tên chủ đề (nhãn của nút) như một tin nhắn
@@ -735,7 +885,18 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     nut_huy_don.click(huy_don, [xn_ma, xn_pin, xn_id_huy, nv_phien],
                       [xn_kq, xn_pin, xn_bang, nv_phien, xn_id_huy])
 
+    # Phòng họp
+    for su_kien in (tab_phong.select, nut_lich.click, ph_ngay_xem.submit):
+        su_kien(xem_lich_phong, ph_ngay_xem, [ph_lich, ph_lich_kq])
+    nut_dat.click(dat_phong, [ph_ma, ph_pin, *o_phong[1:], ph_ngay_xem, nv_phien],
+                  [ph_kq, ph_pin, ph_bang, nv_phien, ph_ngay_xem, ph_lich, ph_ngay, ph_bd, ph_kt, ph_so, ph_nd])
+    nut_dat_toi.click(xem_dat_cua_toi, [ph_ma, ph_pin, nv_phien], [ph_kq, ph_pin, ph_bang, nv_phien])
+    nut_huy_dat.click(huy_dat, [ph_ma, ph_pin, ph_id_huy, ph_ngay_xem, nv_phien],
+                      [ph_kq, ph_pin, ph_bang, nv_phien, ph_lich, ph_id_huy])
+
     # Quản trị
+    nut_xem_dp.click(xem_dat_qt, da_dang_nhap, [dp_bang, dp_kq])
+    nut_huy_dp.click(huy_dat_qt, [da_dang_nhap, dp_id, dp_ly_do], [dp_bang, dp_kq, dp_id, dp_ly_do])
     dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt]
     mo_sua_ra = [sua_tag, sua_muc, sua_noi_dung, sua_cu, sua_kq]
     for su_kien in (nut_dang_nhap.click, o_mat_khau.submit):

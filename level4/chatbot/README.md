@@ -46,6 +46,16 @@ Muốn đổi câu trả lời đang có: tab **Quản trị** → mục **Sửa
 
 Có thể nhắn ngay ở tab **Chat**, ví dụ "mai em xin nghỉ phép 2 ngày vì con ốm" hoặc "sáng mai em xin đến muộn 30 phút vì hỏng xe". Bot tách loại đơn, ngày, giờ, lý do rồi điền sẵn vào tab Xin nghỉ; nhân viên kiểm tra, nhập PIN và tự bấm **Gửi đơn**. Thiếu loại nghỉ, ngày, giờ đến hoặc lý do thì bot hỏi lại từng thông tin cho đến khi đủ (nhắn "hủy" để dừng). Không gửi mã PIN trong Chat.
 
+### Phòng họp
+
+1. Mở tab **Phòng họp** để xem giờ còn trống của từng phòng trong ngày (không cần PIN, không hiện tên người đặt).
+2. Nhập mã + PIN, ngày, giờ, số người, nội dung rồi bấm **Đặt phòng**. Còn trống thì có phòng ngay, không cần duyệt. Để "Tự chọn phòng" thì app lấy phòng nhỏ nhất đủ chỗ.
+3. Quy định: khung 8:00–18:00, mỗi lượt 15 phút – 4 tiếng, đặt trước tối đa 30 ngày (đổi trong `config.py`). Hai lượt cùng phòng không chồng giờ; một người không giữ hai phòng cùng lúc.
+4. Nhân viên tự hủy lượt của mình bằng mã đặt; quản trị xem và hủy lượt của bất kỳ ai ở mục **Đặt phòng họp** (phải ghi lý do).
+5. Danh sách phòng nằm ở `data/phong_hop.json`; sửa xong thì khởi động lại app để ô chọn phòng cập nhật. Lượt đặt lưu ở `logs/dat_phong.json`. App **không đồng bộ** với lịch Outlook.
+
+Có thể nhắn ở **Chat**: "đặt phòng họp mai 14h đến 15h cho 6 người để họp dự án". Thiếu ngày, giờ, số người hoặc nội dung thì bot hỏi lại từng thông tin, chọn phòng trống rồi điền sẵn tab Phòng họp; nhân viên nhập PIN và tự bấm **Đặt phòng**. Hỏi "chiều mai còn phòng họp nào trống không?" thì bot trả lời theo lịch thật.
+
 ## Kết quả
 
 | | |
@@ -91,4 +101,5 @@ docker compose build                               # sau khi sửa code: service
 | `cham_cong.py` | Chấm công: nhân viên (mã + PIN), vào ca / tan ca, bảng công, xuất Excel |
 | `xin_nghi.py` | Xin nghỉ: đơn nghỉ phép / nghỉ không lương / xin đến muộn, phép năm, duyệt / từ chối |
 | `trich_don.py` | Tách loại đơn, ngày, giờ, lý do từ câu chat để điền sẵn đơn xin nghỉ |
+| `phong_hop.py`, `trich_phong.py` | Mượn phòng họp: lịch phòng, đặt / hủy, chống trùng giờ; tách thông tin đặt phòng từ câu chat |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

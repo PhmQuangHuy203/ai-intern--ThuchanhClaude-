@@ -1,0 +1,6 @@
+[
+  {"ma": "ha_noi", "ten": "Phòng Hà Nội", "suc_chua": 20, "thiet_bi": "màn hình họp online"},
+  {"ma": "phong_2", "ten": "Phòng họp 2", "suc_chua": 10, "thiet_bi": ""},
+  {"ma": "phong_3", "ten": "Phòng họp 3", "suc_chua": 6, "thiet_bi": ""},
+  {"ma": "phong_4", "ten": "Phòng họp 4", "suc_chua": 4, "thiet_bi": ""}
+]
