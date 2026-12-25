@@ -632,7 +632,15 @@
         "good morning",
         "xin chào buổi sáng",
         "chao em nhe",
-        "chào nha"
+        "chào nha",
+        "tôi cần được hỗ trợ",
+        "tôi cần được trợ giúp",
+        "hỗ trợ mình một chút",
+        "bạn có thể hỗ trợ mình được không",
+        "giúp mình với",
+        "toi can ho tro",
+        "cho mình hỏi chút",
+        "mình cần hỏi một việc"
       ],
       "responses": [
         "Chào bạn! Mình là trợ lý nội bộ, có thể giúp bạn về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công…",
@@ -691,7 +699,11 @@
         "tam biet ban nhe",
         "cam on da giup minh",
         "mai gap lai nhe",
-        "bye bye"
+        "bye bye",
+        "ok",
+        "oke",
+        "ok bạn",
+        "được rồi"
       ],
       "responses": [
         "Không có gì! Cần gì bạn cứ hỏi nhé.",
@@ -781,7 +793,11 @@
         "địa chỉ để ghi vào hợp đồng",
         "văn phòng mình ở chỗ nào",
         "toa nha rox center tang may",
-        "đi phỏng vấn thì đến đâu"
+        "đi phỏng vấn thì đến đâu",
+        "công ty mình ở đâu bạn nhỉ",
+        "cong ty cua ban o dau",
+        "công ty ở đâu",
+        "cty ở đâu vậy"
       ],
       "responses": [
         "Công ty ở tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu.",
@@ -1114,6 +1130,26 @@
         {
           "cau": "bot có thể làm gì",
           "tra_loi": "Mình trả lời được câu hỏi về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công, bảo hiểm, đồng phục, phòng họp, tăng ca, gửi xe, hỗ trợ IT… Bạn cũng có thể chấm công, xin nghỉ và đặt phòng họp ở các tab bên cạnh nhé!"
+        },
+        {
+          "cau": "bạn đang làm gì đó",
+          "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn đang làm gì thế",
+          "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn có đang rảnh không",
+          "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn rảnh không",
+          "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bot có rảnh không",
+          "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
         }
       ]
     },
@@ -1215,7 +1251,14 @@
         "bot vô dụng",
         "tôi không hài lòng với câu trả lời",
         "cau tra loi khong dung",
-        "lại sai nữa rồi"
+        "lại sai nữa rồi",
+        "bạn kém quá",
+        "bạn yếu lắm",
+        "yếu kém",
+        "chưa hiểu thì phải tự học đi",
+        "ban kem qua",
+        "bạn dở thế",
+        "trả lời chán quá"
       ],
       "responses": [
         "Xin lỗi bạn, mình chưa hiểu đúng ý. Bạn thử hỏi lại ngắn gọn, có từ khóa chính (ví dụ: nghỉ phép, lương, wifi, chấm công…) nhé. Cần gấp thì liên hệ phòng Nhân sự tầng 18, số nội bộ 104.",
@@ -1277,7 +1320,10 @@
         "cty có từ bao giờ vậy",
         "cong ty co tu nam nao",
         "KIOSK AI xuất hiện từ khi nào?",
-        "công ty mở từ năm nào"
+        "công ty mở từ năm nào",
+        "bạn có thể giới thiệu một chút về công ty mình được không",
+        "công ty thành lập lâu chưa",
+        "công ty mình thành lập lâu chưa"
       ],
       "responses": [
         "KIOSK AI là đơn vị định hướng nghiên cứu, phát triển và ứng dụng trí tuệ nhân tạo (AI) vào các giải pháp công nghệ thông minh, hướng tới nâng cao hiệu quả vận hành, tối ưu quy trình và mang đến những trải nghiệm tiện ích cho con người.",

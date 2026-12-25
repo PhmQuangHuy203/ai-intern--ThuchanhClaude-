@@ -45,6 +45,8 @@ CONFIGS = [
     MLPConfig("mlp_h128_lr5e-3_d0.5", hidden=128, lr=5e-3, dropout=0.5),
     MLPConfig("mlp_h256_lr1e-3_d0.5", hidden=256, lr=1e-3, dropout=0.5),
     MLPConfig("mlp_h256_lr5e-3_d0.2", hidden=256, lr=5e-3, dropout=0.2),
+    # Cùng kiến trúc với cấu hình thứ 3, thêm đặc trưng từ / cặp từ không dấu (xem train_baseline.py)
+    MLPConfig("mlp_cw_h256_lr1e-3_d0.5", hidden=256, lr=1e-3, dropout=0.5, vectorizer="char_word_noaccent"),
 ]
 
 
@@ -137,7 +139,7 @@ class MLPClassifier:
         meta = {
             "config": asdict(self.cfg),
             "classes": self.classes_,
-            "n_features": len(self.vectorizer.vocabulary_),
+            "n_features": len(self.vectorizer.get_feature_names_out()),
             "seed": self.seed,
         }
         with open(models_dir / f"{prefix}.json", "w", encoding="utf-8") as f:

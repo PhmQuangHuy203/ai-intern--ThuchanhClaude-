@@ -1,8 +1,10 @@
-"""Baseline: Pipeline(TfidfVectorizer, LogisticRegression), thử 2 kiểu vectorizer.
+"""Baseline: Pipeline(TfidfVectorizer, LogisticRegression), thử 4 kiểu vectorizer.
 
 - word: tách từ bằng pyvi, n-gram từ (1, 2).
 - char: n-gram ký tự (2, 5) trong từng từ (char_wb), chịu được sai chính tả.
 - char_noaccent: như char nhưng bỏ dấu trước, câu có dấu và không dấu dùng chung đặc trưng.
+- char_word_noaccent: ghép char_noaccent với n-gram từ (1, 2) không dấu. Ký tự chịu được sai chính tả,
+  còn từ / cặp từ nguyên vẹn ("o dau", "phong van") giúp tách các chủ đề chung nhiều cụm ký tự.
 
 Cả pipeline (gồm vectorizer) chỉ fit trên tập train, nên vectorizer không "thấy" từ vựng của test.
 Kiểu vectorizer được lưu chọn bằng cross-validation trên train (macro-F1); tập test chỉ để báo cáo.
@@ -19,21 +21,21 @@ import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 
 import config
 import evaluate as ev
 from dataset import load_intents, load_oos, split_data, to_xy
 from preprocess import normalize, normalize_no_accents, preprocess
 
-KINDS = ("word", "char", "char_noaccent")
+KINDS = ("word", "char", "char_noaccent", "char_word_noaccent")
 # C cố định từ trước (không dò trên test). C lớn hơn mặc định vì dữ liệu ít, TF-IDF thưa:
 # C=1 cho xác suất quá "phẳng", câu đúng cũng khó vượt ngưỡng hỏi lại.
 C = 10.0
 
 
-def build_vectorizer(kind: str) -> TfidfVectorizer:
-    """TF-IDF chưa fit cho kiểu `kind` ("word" hoặc "char")."""
+def build_vectorizer(kind: str) -> TfidfVectorizer | FeatureUnion:
+    """TF-IDF chưa fit cho kiểu `kind` (một trong `KINDS`)."""
     if kind == "word":
         # preprocess đã tách từ (từ ghép nối bằng "_"), nên chỉ cần tách theo khoảng trắng
         return TfidfVectorizer(
@@ -48,6 +50,12 @@ def build_vectorizer(kind: str) -> TfidfVectorizer:
         return TfidfVectorizer(
             preprocessor=normalize_no_accents, analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True
         )
+    if kind == "char_word_noaccent":
+        # Ghép hai bộ đặc trưng không dấu: n-gram ký tự và từ / cặp từ (tách theo khoảng trắng)
+        tu = TfidfVectorizer(
+            preprocessor=normalize_no_accents, token_pattern=r"\S+", ngram_range=(1, 2), sublinear_tf=True
+        )
+        return FeatureUnion([("ky_tu", build_vectorizer("char_noaccent")), ("tu", tu)])
     raise ValueError(f"Kiểu vectorizer không hợp lệ: {kind!r} (chọn một trong {KINDS})")
 
 
@@ -84,7 +92,7 @@ def main() -> int:
         pipe = build_pipeline(kind).fit(sp.x_train, sp.y_train)
         m, y_pred = ev.score_model(pipe, sp.x_test, sp.y_test, labels, oos, config.THRESHOLD)
         m["cv_macro_f1"] = cv_f1
-        m["n_features"] = len(pipe.named_steps["tfidf"].vocabulary_)
+        m["n_features"] = len(pipe.named_steps["tfidf"].get_feature_names_out())
         ev.save_confusion_matrix(
             sp.y_test, y_pred, labels,
             config.REPORTS_DIR / f"confusion_baseline_{kind}.png",
