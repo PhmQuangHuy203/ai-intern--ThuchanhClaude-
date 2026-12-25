@@ -109,7 +109,11 @@
         "lương về trễ mấy hôm rồi",
         "sao tháng này lương ít vậy",
         "thuong tet tinh the nao",
-        "mấy tháng thì được xét lương một lần"
+        "mấy tháng thì được xét lương một lần",
+        "lương thử việc tính thế nào",
+        "thử việc được bao nhiêu phần trăm lương",
+        "có phụ cấp gì không",
+        "phụ cấp ăn trưa bao nhiêu"
       ],
       "responses": [
         "Lương được chuyển khoản vào ngày 5 hằng tháng; nếu trùng ngày nghỉ thì chuyển vào ngày làm việc liền trước. Phiếu lương xem trong phần mềm nhân sự, mục Lương.",
@@ -163,7 +167,15 @@
         "lich lam viec cua cong ty",
         "Được về sớm nếu có việc gia đình không?",
         "làm từ thứ 2 đến thứ 6 hả",
-        "tan làm lúc mấy giờ"
+        "tan làm lúc mấy giờ",
+        "một tuần đi làm mấy buổi",
+        "chủ nhật có làm không",
+        "đi làm muộn vài phút có sao không",
+        "8h30 là giờ vào làm hả",
+        "thứ bảy có làm không",
+        "công ty mở cửa lúc mấy giờ",
+        "khi nào mở cửa",
+        "van phong may gio mo cua"
       ],
       "responses": [
         "Công ty làm việc từ thứ Hai đến thứ Sáu, sáng 8:30–12:00, chiều 13:00–17:30. Nghỉ trưa 1 tiếng.",
@@ -223,7 +235,11 @@
         "Wifi có giới hạn số thiết bị không?",
         "internet văn phòng bị chập chờn",
         "sao không vào được wifi",
-        "wifi đổi mật khẩu chưa"
+        "wifi đổi mật khẩu chưa",
+        "mạng công ty chậm quá",
+        "mạng bị rớt hoài",
+        "mang cong ty bi mat",
+        "mạng yếu quá"
       ],
       "responses": [
         "Wifi nhân viên là LongDoid, mật khẩu 99999999. Khách dùng mạng SunViet, mật khẩu dán ở quầy lễ tân.",
@@ -287,7 +303,12 @@
         "xem lại giờ vào giờ ra ở đâu",
         "quen ma pin thi lam sao",
         "Chấm công trễ có ảnh hưởng gì không?",
-        "lỡ bấm nhầm tan ca thì sao"
+        "lỡ bấm nhầm tan ca thì sao",
+        "bấm nhầm vào ca thì sửa thế nào",
+        "lỡ chấm công nhầm thì làm sao",
+        "xem giờ chấm công của mình ở đâu",
+        "đi muộn có bị trừ lương không",
+        "xem lich su cham cong o dau"
       ],
       "responses": [
         "Bạn chấm công ngay trên trợ lý nội bộ: mở tab 🕘 Chấm công, nhập mã nhân viên và mã PIN, bấm Vào ca khi đến và Tan ca khi về. Bấm \"Xem bảng công tháng này\" để xem lại giờ vào, giờ ra của mình.",
@@ -336,7 +357,11 @@
         "đổi nơi khám chữa bệnh ban đầu",
         "thủ tục hưởng bảo hiểm thất nghiệp",
         "nộp hồ sơ claim bảo hiểm sức khỏe ở đâu",
-        "bảo hiểm tai nạn có không"
+        "bảo hiểm tai nạn có không",
+        "bhyt đăng ký khám ở đâu",
+        "thẻ bhyt khám ở bệnh viện nào",
+        "muốn đổi nơi khám chữa bệnh thì làm sao",
+        "doi noi kham chua benh the nao"
       ],
       "responses": [
         "Công ty đóng BHXH, BHYT, BHTN cho nhân viên từ ngày ký hợp đồng chính thức. Ngoài ra có bảo hiểm sức khỏe bổ sung khi khám chữa bệnh.",
@@ -382,7 +407,12 @@
         "ngày thường có phải mặc đồng phục không",
         "mặc quần short lên văn phòng được không",
         "trang phục khi gặp khách hàng",
-        "thẻ nhân viên làm lại ở đâu"
+        "thẻ nhân viên làm lại ở đâu",
+        "dress code thế nào",
+        "công ty có dress code không",
+        "đi dép lê đi làm được không",
+        "xin thêm áo đồng phục ở đâu",
+        "di dep le duoc khong"
       ],
       "responses": [
         "Từ thứ Hai đến thứ Năm mặc trang phục công sở lịch sự, thứ Sáu được mặc áo đồng phục công ty và quần jean. Luôn đeo thẻ nhân viên khi ở văn phòng.",
@@ -476,7 +506,13 @@
         "Làm thêm giờ mà quên đăng ký thì sao?",
         "ot thu 7 duoc bao nhieu",
         "tăng ca bao nhiêu phần trăm lương",
-        "làm bù cuối tuần có tính tăng ca không"
+        "làm bù cuối tuần có tính tăng ca không",
+        "overtime tính lương thế nào",
+        "chính sách OT thế nào",
+        "tăng ca được bao nhiêu phần trăm",
+        "làm thêm ngày tết tính lương sao",
+        "OT đăng ký ở phần mềm nào",
+        "tăng ca tối có được ăn tối không"
       ],
       "responses": [
         "Làm thêm giờ ngày thường được trả 150% lương giờ, cuối tuần 200%, ngày lễ 300%. Bạn cần đăng ký trên phần mềm nhân sự và được quản lý duyệt trước.",
@@ -521,7 +557,16 @@
         "thủ tục thôi việc liên hệ ai",
         "gửi hồ sơ nhân viên mới cho ai",
         "hợp đồng lao động lấy ở đâu",
-        "sđt phòng nhân sự"
+        "sđt phòng nhân sự",
+        "xin giấy xác nhận lương ở đâu",
+        "cần giấy xác nhận thu nhập thì liên hệ ai",
+        "dia chi email cua hr",
+        "muốn khiếu nại thì liên hệ ai",
+        "khiếu nại gửi về đâu",
+        "thủ tục nghỉ việc thế nào",
+        "nộp đơn thôi việc cho ai",
+        "lấy hợp đồng lao động ở đâu",
+        "đổi tài khoản nhận lương thì báo ai"
       ],
       "responses": [
         "Phòng Nhân sự ở tầng 18, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
@@ -583,7 +628,12 @@
         "cty còn nhận thực tập k",
         "kết quả ứng tuyển báo qua email hay điện thoại",
         "đi phỏng vấn cần chuẩn bị gì",
-        "chua co kinh nghiem co ung tuyen duoc khong"
+        "chua co kinh nghiem co ung tuyen duoc khong",
+        "bao lâu thì biết kết quả phỏng vấn",
+        "gửi CV qua email nào vậy",
+        "giới thiệu bạn bè ứng tuyển thì làm sao",
+        "sinh viên mới tốt nghiệp có tuyển không",
+        "muốn xin việc thì liên hệ ai"
       ],
       "responses": [
         "Xin việc bạn liên hệ phòng Nhân sự ở tầng 18, email hr@congty.vn, số nội bộ 104. Giờ tiếp nhận 9:00–11:30 và 14:00–16:30 các ngày làm việc.",
@@ -640,7 +690,14 @@
         "giúp mình với",
         "toi can ho tro",
         "cho mình hỏi chút",
-        "mình cần hỏi một việc"
+        "mình cần hỏi một việc",
+        "có ai không",
+        "bạn ơi cho mình hỏi",
+        "good afternoon",
+        "morning bot",
+        "ê bạn ơi",
+        "giúp tôi với",
+        "ban oi"
       ],
       "responses": [
         "Chào bạn! Mình là trợ lý nội bộ, có thể giúp bạn về nghỉ phép, lương thưởng, giờ làm, wifi, chấm công…",
@@ -703,7 +760,14 @@
         "ok",
         "oke",
         "ok bạn",
-        "được rồi"
+        "được rồi",
+        "chào nhé",
+        "mình đi đây",
+        "thôi chào nhé",
+        "tks",
+        "tks bạn",
+        "vậy thôi",
+        "thế thôi nhé"
       ],
       "responses": [
         "Không có gì! Cần gì bạn cứ hỏi nhé.",
@@ -746,7 +810,9 @@
         "gửi xe ô tô ở đâu",
         "xe để trong hầm có an toàn không",
         "nhan vien gui xe co mien phi khong",
-        "bãi xe hết chỗ thì sao"
+        "bãi xe hết chỗ thì sao",
+        "bãi gửi xe mở từ mấy giờ",
+        "bai xe dong cua luc may gio"
       ],
       "responses": [
         "Nhân viên gửi xe máy miễn phí ở tầng hầm B1, quẹt thẻ nhân viên khi ra vào.",
@@ -797,7 +863,9 @@
         "công ty mình ở đâu bạn nhỉ",
         "cong ty cua ban o dau",
         "công ty ở đâu",
-        "cty ở đâu vậy"
+        "cty ở đâu vậy",
+        "công ty bạn ở đâu",
+        "cong ty o dau vay"
       ],
       "responses": [
         "Công ty ở tầng 18, tòa Rox Center, 136 Hồ Tùng Mậu.",
@@ -845,7 +913,11 @@
         "trời hôm nay nóng không",
         "hôm nay là ngày mấy",
         "bạn vẫn khỏe chứ",
-        "thoi tiet hom nay"
+        "thoi tiet hom nay",
+        "giờ hiện tại là mấy giờ",
+        "mấy giờ rồi bot",
+        "cho hỏi bây giờ mấy giờ",
+        "gio hien tai la may gio"
       ],
       "responses": [
         "Mình khỏe, cảm ơn bạn đã hỏi thăm! Còn bạn, hôm nay làm việc ổn chứ?",
@@ -1150,6 +1222,38 @@
         {
           "cau": "bot có rảnh không",
           "tra_loi": "Mình đang trực ở đây để trả lời câu hỏi về công ty 😄 Bạn cần hỏi gì cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn giỏi quá",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bot giỏi quá",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bot thông minh thật",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn tuyệt vời",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bot tuyệt quá",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "bạn giỏi lắm",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "giỏi quá",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
+        },
+        {
+          "cau": "khen bạn đấy",
+          "tra_loi": "Cảm ơn bạn đã khen 😊 Mình sẽ cố gắng hỗ trợ bạn tốt hơn nữa. Cần hỏi gì về công ty cứ nhắn mình nhé."
         }
       ]
     },
@@ -1200,7 +1304,15 @@
         "Gọi IT hỗ trợ thế nào",
         "IT helpdesk là gì",
         "máy chiếu không kết nối được laptop",
-        "Không truy cập được ổ chung"
+        "Không truy cập được ổ chung",
+        "nhờ IT hỗ trợ thì liên hệ thế nào",
+        "cần IT hỗ trợ gấp",
+        "xin cấp thêm màn hình",
+        "bàn phím bị liệt phím",
+        "chuột bị hỏng xin đổi ở đâu",
+        "không kết nối được VPN",
+        "cài VPN thế nào",
+        "vpn bi loi"
       ],
       "responses": [
         "Sự cố máy tính, máy in, email hay phần mềm, bạn tạo yêu cầu trên cổng IT Helpdesk để phòng IT (tầng 18) hỗ trợ. Việc gấp thì qua thẳng phòng IT.",
@@ -1258,7 +1370,11 @@
         "chưa hiểu thì phải tự học đi",
         "ban kem qua",
         "bạn dở thế",
-        "trả lời chán quá"
+        "trả lời chán quá",
+        "tôi hỏi câu khác cơ",
+        "hỏi hoài không hiểu",
+        "lại trả lời sai",
+        "sai nữa rồi"
       ],
       "responses": [
         "Xin lỗi bạn, mình chưa hiểu đúng ý. Bạn thử hỏi lại ngắn gọn, có từ khóa chính (ví dụ: nghỉ phép, lương, wifi, chấm công…) nhé. Cần gấp thì liên hệ phòng Nhân sự tầng 18, số nội bộ 104.",
