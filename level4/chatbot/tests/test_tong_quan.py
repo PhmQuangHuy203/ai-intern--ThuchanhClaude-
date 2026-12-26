@@ -106,7 +106,7 @@ def test_dem_nghi_va_di_muon_trong_ky(p):
 
 
 def test_dem_hop_bo_luot_da_huy(p):
-    p["dat_path"].write_text(json.dumps([{"ngay": "2026-12-18", "trang_thai": t} for t in ("da_dat", "da_huy")]))
+    p["dat_path"].write_text(json.dumps([{"ngay": "2026-12-18", "phong": "x", "gio_bd": "09:00", "gio_kt": "10:00", "trang_thai": t} for t in ("da_dat", "da_huy")]))
     assert _so(p)["theo_ngay"][HOM_NAY]["hop"] == 1
 
 
@@ -114,16 +114,45 @@ def test_dem_hop_bo_luot_da_huy(p):
 def test_ve_khi_chua_co_du_lieu(tmp_path):
     s = tq.so_lieu(30, BAY_GIO, *(tmp_path / x for x in ("a.json", "b.csv", "c.json", "d.json", "e.json")))
     assert s["nhan_vien"] == 0 and len(s["theo_ngay"]) == 30
-    assert tq.ve_html(s).count("Chưa có dữ liệu") == 2
+    html = tq.ve_html(s)
+    assert "Chưa có dữ liệu" in html and "Chưa có nhân viên" in html
 
 
 def test_ve_khong_lo_ten(p):
     _giao(p, ten="Việc bí mật", han="01/12/2026")
     _cham(p, "NV001", "2026-12-18T09:00")
     html = tq.ve_html(_so(p))
-    assert "tq-xau" in html and "tq-cot" in html
+    assert "Cần xử lý" in html and "tq-cot" in html
     for kin in ("Việc bí mật", "Nguyễn Văn A", "NV001"):
         assert kin not in html
+
+
+def test_ten_phong_ban_duoc_thoat_html(p):
+    assert cc.luu_nhan_vien("NV003", "C", "", p["nv_path"], "<script>x</script>")[0]
+    html = tq.ve_html(_so(p))
+    assert "<script>" not in html and "&lt;script&gt;" in html
+
+
+def test_gop_phong_ban_khi_nhieu_hon_ba(p):
+    s = {"theo_phong": {"A": 5, "B": 4, "C": 2, "D": 1}, "chua_xep_phong": 3}
+    assert [(ten, so) for ten, so, _ in tq._phan_phong_ban(s)] == \
+        [("A", 5), ("B", 4), ("Phòng khác", 3), ("Chưa xếp phòng", 3)]
+
+
+@pytest.mark.parametrize("gio, mong", [("09:30", "hop"), ("10:00", "trong")])
+def test_trang_thai_phong_hop_luc_nay(p, gio, mong):
+    ma = json.loads(config.PHONG_HOP_PATH.read_text(encoding="utf-8"))[0]["ma"]
+    p["dat_path"].write_text(json.dumps([{"ngay": "2026-12-18", "phong": ma, "gio_bd": "09:00", "gio_kt": "10:00",
+                                          "trang_thai": "da_dat"}]))
+    s = tq.so_lieu(7, datetime.fromisoformat(f"2026-12-18T{gio}"), **p)
+    assert next(x["la"] for x in s["phong_hop"] if x["ma"] == ma) == mong
+
+
+def test_duong_cong_khong_vuot_qua_diem():
+    import re
+    y = [0, 3, 3, 1, 6]
+    so = [float(x) for x in re.findall(r"-?[\d.]+", tq._duong_cong(y))][1::2]
+    assert min(so) >= 0 and max(so) <= 6
 
 
 @pytest.mark.parametrize("n, mong", [(1, 1), (5, 1), (6, 2), (11, 5), (26, 10), (120, 50)])

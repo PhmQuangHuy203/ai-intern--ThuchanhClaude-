@@ -58,7 +58,7 @@ Có thể nhắn ở **Chat**: "đặt phòng họp mai 14h đến 15h cho 6 ng�
 
 ### Tổng quan và công việc
 
-1. Tab **Tổng quan** hiện số nhân viên, số phòng ban, công việc đang thực hiện / quá hạn, lượt đi muộn, ngày nghỉ phép / nghỉ không lương, đơn chờ duyệt và hai biểu đồ theo ngày (đi làm, họp) trong 7 hoặc 30 ngày qua. Mở lại tab hoặc bấm **Cập nhật** để lấy số mới. Ai mở app cũng xem được, nên tab chỉ có số tổng, không có tên người hay tên công việc.
+1. Tab **Tổng quan** hiện số nhân viên, số phòng ban, công việc đang thực hiện / quá hạn, lượt đi muộn, ngày nghỉ phép / nghỉ không lương, đơn chờ duyệt, biểu đồ đi làm theo ngày trong 7 hoặc 30 ngày qua, tỷ lệ nhân viên theo phòng ban, trạng thái công việc và lịch phòng họp hôm nay. Đây là trang mở đầu của app; chuyển sang các phần khác bằng menu bên trái (trên điện thoại: hàng menu vuốt ngang ở trên cùng). Mở lại tab hoặc bấm **Cập nhật** để lấy số mới. Ai mở app cũng xem được, nên tab chỉ có số tổng, không có tên người hay tên công việc.
 2. Phòng ban nhập ở tab **Quản trị** → **Nhân viên chấm công** (nhập lại mã + họ tên + phòng ban, để trống PIN nếu giữ PIN cũ). Gõ khác chữ hoa / thường vẫn tính là một phòng.
 3. Công việc giao ở tab **Quản trị** → **Công việc**: tên việc, mã nhân viên, hạn; sau đó đánh dấu **Hoàn thành**, **Hủy việc** hoặc **Mở lại** theo mã việc. Quá hạn là việc chưa xong mà đã qua ngày hạn. Công việc lưu ở `logs/cong_viec.json`.
 
