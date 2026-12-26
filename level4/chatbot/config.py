@@ -51,6 +51,9 @@ GIO_PHONG_HOP = (time(8, 0), time(18, 0))  # khung giờ cho đặt phòng
 DAT_PHONG_TRUOC_NGAY = 30                  # đặt trước xa nhất (ngày)
 HOP_PHUT = (15, 240)                       # một lượt đặt ngắn nhất / dài nhất (phút)
 
+# ---- Công việc (cong_viec.py) ----
+CONG_VIEC_PATH = LOGS_DIR / "cong_viec.json"
+
 # Cố định seed để lần chạy nào cũng chia dữ liệu và train giống nhau
 SEED = int(os.getenv("SEED", "42"))
 # Tỷ lệ tập test (đề bài: 80/20)

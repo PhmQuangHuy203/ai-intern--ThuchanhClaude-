@@ -4,13 +4,15 @@ Mỗi tab trình duyệt có một `gr.State` riêng (dict ngữ cảnh), nên c
 "còn thứ Bảy thì sao?" chỉ dựa vào câu trước của chính người đó.
 
 - Tab "Chat": hỏi đáp. Câu xin nghỉ thì tách thông tin, hỏi phần còn thiếu (`trich_don`) và điền sẵn vào tab "Xin nghỉ".
+- Tab "Tổng quan": số nhân viên, phòng ban, công việc, nghỉ phép, đi muộn và biểu đồ hoạt động (`tong_quan`).
+  Ai mở app cũng xem được nên chỉ có số tổng, không có tên người.
 - Tab "Chấm công": nhân viên nhập mã NV + mã PIN để vào ca / tan ca, xem bảng công tháng này của mình.
   Sau đó hỏi trong Chat "hôm nay tôi chấm công chưa?" thì bot trả lời theo dữ liệu chấm công (nhớ 15 phút).
 - Tab "Xin nghỉ": nhân viên gửi đơn nghỉ phép / nghỉ không lương / xin đến muộn, xem và hủy đơn của mình.
 - Tab "Phòng họp": xem phòng trống, đặt phòng, hủy lượt đặt của mình. Nhắn "đặt phòng họp mai 14h đến 15h" ở Chat
   thì bot hỏi phần còn thiếu (`trich_phong`), chọn phòng trống và điền sẵn tab này.
 - Tab "Quản trị" (mật khẩu ADMIN_PASSWORD): train lại và nạp model mới, sửa câu trả lời đang có;
-  quản lý nhân viên chấm công, xem bảng công và xuất Excel, duyệt / từ chối đơn xin nghỉ, xem và hủy lượt đặt phòng.
+  quản lý nhân viên chấm công, xem bảng công và xuất Excel, duyệt / từ chối đơn xin nghỉ, xem và hủy lượt đặt phòng, giao việc.
 
 Chạy: docker compose up app  ->  http://localhost:7860
 """
@@ -26,8 +28,10 @@ import gradio as gr
 
 import cham_cong as cc
 import config
+import cong_viec as cv
 import phong_hop as ph
 import teach
+import tong_quan
 import trich_don
 import trich_phong
 import xin_nghi as xn
@@ -178,6 +182,13 @@ def tra_loi(tin_nhan: str, lich_su: list[dict], ctx: dict, nv_phien: dict | None
 
 def xoa():
     return loi_chao(), {}, *nut_goi_y({})
+
+
+# ---- Tab Tổng quan ----
+
+def xem_tong_quan(so_ngay: int):
+    """Tính lại từ dữ liệu hiện tại và vẽ; giá trị lạ thì dùng kỳ dài nhất."""
+    return tong_quan.ve_html(tong_quan.so_lieu(so_ngay if so_ngay in tong_quan.KY else tong_quan.KY[-1]))
 
 
 # ---- Tab Quản trị ----
@@ -369,6 +380,33 @@ def huy_dat_qt(da_dang_nhap: bool, id_dat, ly_do: str):
     return ph.bang_dat(ph.sap_toi()), tb, xoa_o, xoa_o
 
 
+# ---- Quản trị: công việc ----
+
+def xem_viec(da_dang_nhap: bool, chi_dang_lam: bool):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP
+    bang = cv.bang_viec(chi_dang_lam)
+    return bang, ("" if bang else "Không có công việc nào.")
+
+
+def giao_viec(da_dang_nhap: bool, chi_dang_lam: bool, ten: str, ma: str, han: str):
+    if not da_dang_nhap:
+        return [], CHUA_DANG_NHAP, gr.update(), gr.update(), gr.update()
+    ok, tb = cv.them_viec(ten, ma, han)
+    xoa_o = "" if ok else gr.update()
+    return cv.bang_viec(chi_dang_lam), tb, xoa_o, xoa_o, xoa_o
+
+
+def _doi_viec(trang_thai: str):
+    """Hàm xử lý cho một nút đổi trạng thái công việc."""
+    def doi(da_dang_nhap: bool, chi_dang_lam: bool, id_viec):
+        if not da_dang_nhap:
+            return [], CHUA_DANG_NHAP, gr.update()
+        ok, tb = cv.doi_trang_thai(id_viec, trang_thai)
+        return cv.bang_viec(chi_dang_lam), tb, ("" if ok else gr.update())
+    return doi
+
+
 # ---- Quản trị: đơn xin nghỉ ----
 
 def xem_don_qt(da_dang_nhap: bool, chi_cho_duyet: bool):
@@ -420,10 +458,10 @@ def ds_nhan_vien(da_dang_nhap: bool):
     return cc.bang_nhan_vien() if da_dang_nhap else []
 
 
-def luu_nv(da_dang_nhap: bool, ma: str, ten: str, pin: str):
+def luu_nv(da_dang_nhap: bool, ma: str, ten: str, phong_ban: str, pin: str):
     if not da_dang_nhap:
         return [], CHUA_DANG_NHAP, gr.update()
-    ok, tb = cc.luu_nhan_vien(ma, ten, pin)
+    ok, tb = cc.luu_nhan_vien(ma, ten, pin, phong_ban=phong_ban)
     return cc.bang_nhan_vien(), tb, ("" if ok else gr.update())
 
 
@@ -605,8 +643,12 @@ button.lg, button.md {{ font-weight: 600 !important; }}
   #chan-chat {{ flex-wrap: wrap; gap: 6px !important; }}
   .the {{ border-radius: 18px !important; }}
   .tab-container button[role="tab"] {{ padding: 7px 12px !important; }}
+  /* Thanh tab dài hơn màn hình: cuộn ngang trong khung, không đẩy cả trang rộng ra */
+  .tab-wrapper, .tab-container {{ min-width: 0 !important; max-width: calc(100vw - 32px) !important; }}
+  .tab-container {{ overflow-x: auto !important; scrollbar-width: none; }}
+  .gradio-container main {{ padding-left: 12px !important; padding-right: 12px !important; }}
 }}
-"""
+""" + tong_quan.CSS
 # Ép giao diện sáng để khớp màu thiết kế (trình duyệt đang chế độ tối thì Gradio tự chuyển sang tối)
 EP_GIAO_DIEN_SANG = """
 () => {
@@ -638,13 +680,14 @@ def muc(ten: str) -> gr.HTML:
 
 
 DAU_CHAT = dau_the("Trợ lý nội bộ", '<span class="cham"></span>Đang trực tuyến · trả lời ngay')
+DAU_TONG_QUAN = dau_the("Tổng quan", "Nhân sự, công việc, nghỉ phép, đi muộn và hoạt động công ty")
 DAU_CHAM_CONG = dau_the("Chấm công", f"Giờ chuẩn {config.GIO_VAO_CA:%H:%M} – {config.GIO_TAN_CA:%H:%M} · "
                                      f"nghỉ trưa {config.NGHI_TRUA[0]:%H:%M} – {config.NGHI_TRUA[1]:%H:%M}")
 DAU_XIN_NGHI = dau_the("Xin nghỉ", f"{config.NGAY_PHEP_NAM} ngày phép mỗi năm · "
                                    f"nghỉ phép báo trước {config.BAO_TRUOC_NGAY} ngày làm việc")
 DAU_PHONG_HOP = dau_the("Phòng họp", f"Đặt trong khung {config.GIO_PHONG_HOP[0]:%H:%M} – {config.GIO_PHONG_HOP[1]:%H:%M} · "
                                      f"mỗi lượt tối đa {config.HOP_PHUT[1] // 60} tiếng")
-DAU_QUAN_TRI = dau_the("Quản trị", "Model, câu trả lời, nhân viên, bảng công, đơn xin nghỉ và phòng họp")
+DAU_QUAN_TRI = dau_the("Quản trị", "Model, câu trả lời, nhân viên, bảng công, đơn xin nghỉ, phòng họp và công việc")
 
 theme = gr.themes.Soft(
     primary_hue="cyan", neutral_hue="slate", radius_size="lg",
@@ -699,6 +742,15 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
             with gr.Row(elem_id="chan-chat"):
                 o_model = gr.Markdown(thong_tin_model())
                 nut_xoa = gr.Button("Xóa hội thoại", size="sm", scale=0, elem_id="nut-xoa")
+
+    with gr.Tab("📊 Tổng quan") as tab_tq:
+        with gr.Column(elem_id="the-tong-quan", elem_classes=["the", "the-rong"]):
+            gr.HTML(DAU_TONG_QUAN, elem_classes=["khoi-dau"], padding=False)
+            with gr.Row(elem_classes=["hang-day"]):
+                tq_ky = gr.Radio([(f"{n} ngày qua", n) for n in tong_quan.KY], value=tong_quan.KY[-1],
+                                 label="Khoảng thời gian", scale=4)
+                nut_tq = gr.Button("🔄 Cập nhật", variant="secondary", scale=1, min_width=130)
+            tq_html = gr.HTML(padding=False)
 
     with gr.Tab("🕘 Chấm công"):
         with gr.Column(elem_id="the-cham-cong", elem_classes=["the", "the-hep"]):
@@ -800,11 +852,12 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
 
                 with gr.Accordion("👥 Nhân viên chấm công", open=False):
                     gr.Markdown("Thêm mới cần đủ mã, họ tên, PIN. Sửa nhân viên cũ: nhập mã + tên mới; "
-                                "để trống PIN nếu giữ PIN cũ. PIN được băm trước khi lưu.", elem_classes=["ghi-chu"])
+                                "để trống PIN, phòng ban nếu giữ như cũ. PIN được băm trước khi lưu.", elem_classes=["ghi-chu"])
                     bang_nv = gr.Dataframe(headers=cc.COT_NHAN_VIEN, interactive=False, label="Danh sách nhân viên")
                     with gr.Row():
                         nv_ma = gr.Textbox(label="Mã NV", placeholder="NV001")
                         nv_ten = gr.Textbox(label="Họ tên")
+                        nv_phong = gr.Textbox(label="Phòng ban", placeholder="VD: Kỹ thuật", max_length=60)
                         nv_pin = gr.Textbox(label="Mã PIN (4–6 số)", type="password", max_length=6,
                                             placeholder="4–6 chữ số")
                     with gr.Row():
@@ -858,6 +911,25 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                         nut_huy_dp = gr.Button("Hủy lượt đặt", variant="stop", scale=1)
                     dp_kq = gr.Markdown()
 
+                with gr.Accordion("📌 Công việc", open=False):
+                    gr.Markdown("Giao việc cho nhân viên và cập nhật trạng thái. Tab Tổng quan chỉ hiện số lượng việc.",
+                                elem_classes=["ghi-chu"])
+                    with gr.Row():
+                        cv_ten = gr.Textbox(label="Công việc", max_length=cv.MAX_TEN_VIEC, scale=3)
+                        cv_ma = gr.Textbox(label="Mã NV", placeholder="NV001", scale=1)
+                        cv_han = gr.Textbox(label="Hạn", placeholder="VD: 24/12/2026", scale=1)
+                    nut_giao = gr.Button("Giao việc", variant="primary")
+                    with gr.Row(elem_classes=["hang-day"]):
+                        cv_chi = gr.Checkbox(label="Chỉ hiện việc đang thực hiện", value=True)
+                        nut_xem_cv = gr.Button("Xem công việc", variant="secondary")
+                    cv_bang = gr.Dataframe(headers=cv.COT_VIEC, interactive=False, wrap=True, label="Công việc")
+                    with gr.Row(elem_classes=["hang-day"]):
+                        cv_id = gr.Textbox(label="Mã việc", placeholder="VD: 3")
+                        nut_xong = gr.Button("Hoàn thành", variant="primary", min_width=110)
+                        nut_mo_lai = gr.Button("Mở lại", variant="secondary", min_width=110)
+                        nut_huy_cv = gr.Button("Hủy việc", variant="stop", min_width=110)
+                    cv_kq = gr.Markdown()
+
     # Chat
     vao = [o_nhap, chat, ctx, nv_phien]
     o_don = [xn_ma, xn_loai, xn_tu, xn_den, xn_gio, xn_ly_do]  # khớp thứ tự O_DON
@@ -869,6 +941,10 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
         nut.click(tra_loi, [nut, chat, ctx, nv_phien], ra)
     nut_xoa.click(xoa, None, [chat, ctx, *nut_gy])
     chat.clear(xoa, None, [chat, ctx, *nut_gy])  # nút thùng rác có sẵn của Chatbot cũng xóa luôn ngữ cảnh
+
+    # Tổng quan: tính lại mỗi lần mở tab, đổi khoảng thời gian hoặc bấm Cập nhật
+    for su_kien in (tab_tq.select, tq_ky.change, nut_tq.click):
+        su_kien(xem_tong_quan, tq_ky, tq_html)
 
     # Chấm công
     cc_vao = [cc_ma, cc_pin, nv_phien]
@@ -895,6 +971,12 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
                       [ph_kq, ph_pin, ph_bang, nv_phien, ph_lich, ph_id_huy])
 
     # Quản trị
+    for su_kien in (nut_xem_cv.click, cv_chi.input):
+        su_kien(xem_viec, [da_dang_nhap, cv_chi], [cv_bang, cv_kq])
+    nut_giao.click(giao_viec, [da_dang_nhap, cv_chi, cv_ten, cv_ma, cv_han], [cv_bang, cv_kq, cv_ten, cv_ma, cv_han])
+    for nut, trang_thai, api in ((nut_xong, "hoan_thanh", "xong_viec"), (nut_mo_lai, "dang_lam", "mo_lai_viec"),
+                                 (nut_huy_cv, "da_huy", "huy_viec")):
+        nut.click(_doi_viec(trang_thai), [da_dang_nhap, cv_chi, cv_id], [cv_bang, cv_kq, cv_id], api_name=api)
     nut_xem_dp.click(xem_dat_qt, da_dang_nhap, [dp_bang, dp_kq])
     nut_huy_dp.click(huy_dat_qt, [da_dang_nhap, dp_id, dp_ly_do], [dp_bang, dp_kq, dp_id, dp_ly_do])
     dang_nhap_ra = [da_dang_nhap, qt_kq, khu_qt]
@@ -907,7 +989,7 @@ with gr.Blocks(title="Trợ lý nội bộ", theme=theme, css=CSS, js=EP_GIAO_DI
     sua_muc.input(chon_muc_sua, [da_dang_nhap, sua_tag, sua_muc], [sua_noi_dung, sua_cu, sua_kq])
     nut_luu_tl.click(luu_cau_tra_loi, [da_dang_nhap, sua_tag, sua_muc, sua_cu, sua_noi_dung],
                      [sua_cu, sua_kq])
-    nut_luu_nv.click(luu_nv, [da_dang_nhap, nv_ma, nv_ten, nv_pin], [bang_nv, nv_kq, nv_pin])
+    nut_luu_nv.click(luu_nv, [da_dang_nhap, nv_ma, nv_ten, nv_phong, nv_pin], [bang_nv, nv_kq, nv_pin])
     nut_xoa_nv.click(xoa_nv, [da_dang_nhap, nv_ma], [bang_nv, nv_kq])
     bc_ra = [bc_tong, bc_chi_tiet, bc_kq, bc_file]
     nut_xem_bc.click(xem_bang_cong, [da_dang_nhap, bc_thang, bc_ma], bc_ra)

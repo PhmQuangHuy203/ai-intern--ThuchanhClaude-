@@ -56,6 +56,12 @@ Có thể nhắn ngay ở tab **Chat**, ví dụ "mai em xin nghỉ phép 2 ngà
 
 Có thể nhắn ở **Chat**: "đặt phòng họp mai 14h đến 15h cho 6 người để họp dự án". Thiếu ngày, giờ, số người hoặc nội dung thì bot hỏi lại từng thông tin, chọn phòng trống rồi điền sẵn tab Phòng họp; nhân viên nhập PIN và tự bấm **Đặt phòng**. Hỏi "chiều mai còn phòng họp nào trống không?" thì bot trả lời theo lịch thật.
 
+### Tổng quan và công việc
+
+1. Tab **Tổng quan** hiện số nhân viên, số phòng ban, công việc đang thực hiện / quá hạn, lượt đi muộn, ngày nghỉ phép / nghỉ không lương, đơn chờ duyệt và hai biểu đồ theo ngày (đi làm, họp) trong 7 hoặc 30 ngày qua. Mở lại tab hoặc bấm **Cập nhật** để lấy số mới. Ai mở app cũng xem được, nên tab chỉ có số tổng, không có tên người hay tên công việc.
+2. Phòng ban nhập ở tab **Quản trị** → **Nhân viên chấm công** (nhập lại mã + họ tên + phòng ban, để trống PIN nếu giữ PIN cũ). Gõ khác chữ hoa / thường vẫn tính là một phòng.
+3. Công việc giao ở tab **Quản trị** → **Công việc**: tên việc, mã nhân viên, hạn; sau đó đánh dấu **Hoàn thành**, **Hủy việc** hoặc **Mở lại** theo mã việc. Quá hạn là việc chưa xong mà đã qua ngày hạn. Công việc lưu ở `logs/cong_viec.json`.
+
 ## Kết quả
 
 | | |
@@ -108,4 +114,6 @@ docker compose build                               # sau khi sửa code: service
 | `xin_nghi.py` | Xin nghỉ: đơn nghỉ phép / nghỉ không lương / xin đến muộn, phép năm, duyệt / từ chối |
 | `trich_don.py` | Tách loại đơn, ngày, giờ, lý do từ câu chat để điền sẵn đơn xin nghỉ |
 | `phong_hop.py`, `trich_phong.py` | Mượn phòng họp: lịch phòng, đặt / hủy, chống trùng giờ; tách thông tin đặt phòng từ câu chat |
+| `tong_quan.py` | Tab Tổng quan: tính số liệu và vẽ biểu đồ HTML |
+| `cong_viec.py` | Công việc: giao việc, hạn, đổi trạng thái |
 | `.claude/` | Skill `/train-eval`, subagent `ml-reviewer` và `test-writer` |

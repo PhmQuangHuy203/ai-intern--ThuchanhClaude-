@@ -1,6 +1,6 @@
 """Chấm công: nhân viên vào ca / tan ca bằng mã NV + mã PIN; quản trị xem bảng công và xuất Excel.
 
-- Danh sách nhân viên: `data/nhan_vien.json` (git-ignore), dạng {mã: {"ten", "pin"}}. PIN lưu dạng băm
+- Danh sách nhân viên: `data/nhan_vien.json` (git-ignore), dạng {mã: {"ten", "pin", "phong_ban"}}. PIN lưu dạng băm
   PBKDF2-SHA256 có salt, không lưu PIN gốc. Quản trị thêm / sửa / xóa nhân viên ở tab Quản trị.
 - Lượt chấm: `logs/cham_cong.csv` (ma, ten, loai = vao/ra, thoi_gian ISO giờ Việt Nam), chỉ ghi thêm.
 - Bảng công tính theo giờ chuẩn trong config (8:30–17:30, nghỉ trưa 12:00–13:00): giờ vào là lượt vào
@@ -35,7 +35,7 @@ COT_TONG_HOP = ["Mã NV", "Họ tên", "Số ngày công", "Tổng giờ làm",
                 "Ngày nghỉ phép", "Ngày nghỉ không lương"]
 # Ghi chú trong bảng công cho ngày có đơn nghỉ đã duyệt (xin_nghi.py); tong_hop đếm theo các ghi chú này
 GHI_CHU_NGHI = {"nghi_phep": "Nghỉ phép (đã duyệt)", "nghi_khong_luong": "Nghỉ không lương (đã duyệt)"}
-COT_NHAN_VIEN = ["Mã NV", "Họ tên"]
+COT_NHAN_VIEN = ["Mã NV", "Họ tên", "Phòng ban"]
 MA_HOP_LE = re.compile(r"^[A-Z0-9_-]{2,20}$")
 PIN_HOP_LE = re.compile(r"^\d{4,6}$")
 THANG_HOP_LE = re.compile(r"^\d{4}-\d{2}$")
@@ -89,12 +89,14 @@ def _ghi_json(path: Path, data) -> None:
 
 
 def bang_nhan_vien(path: Path = config.NHAN_VIEN_PATH) -> list[list[str]]:
-    """[[mã, tên], ...] để hiển thị (không có PIN)."""
-    return [[ma, nv["ten"]] for ma, nv in sorted(doc_nhan_vien(path).items())]
+    """[[mã, tên, phòng ban], ...] để hiển thị (không có PIN)."""
+    return [[ma, nv["ten"], nv.get("phong_ban", "")] for ma, nv in sorted(doc_nhan_vien(path).items())]
 
 
-def luu_nhan_vien(ma: str, ten: str, pin: str, path: Path = config.NHAN_VIEN_PATH) -> tuple[bool, str]:
-    """Thêm nhân viên mới (bắt buộc có PIN) hoặc sửa nhân viên cũ (PIN để trống thì giữ PIN cũ)."""
+def luu_nhan_vien(ma: str, ten: str, pin: str, path: Path = config.NHAN_VIEN_PATH,
+                  phong_ban: str = "") -> tuple[bool, str]:
+    """Thêm nhân viên mới (bắt buộc có PIN) hoặc sửa nhân viên cũ (PIN, phòng ban để trống thì giữ như cũ)."""
+    phong_ban = " ".join((phong_ban or "").split())
     ma, ten, pin = chuan_hoa_ma(ma), (ten or "").strip(), (pin or "").strip()
     if not MA_HOP_LE.match(ma):
         return False, "❌ Chưa lưu: mã NV chỉ gồm chữ, số, '-' hoặc '_', dài 2–20 ký tự."
@@ -107,7 +109,11 @@ def luu_nhan_vien(ma: str, ten: str, pin: str, path: Path = config.NHAN_VIEN_PAT
         cu = ds.get(ma)
         if cu is None and not pin:
             return False, "❌ Chưa lưu: nhân viên mới cần có mã PIN."
-        ds[ma] = {"ten": ten, "pin": bam_pin(pin) if pin else cu["pin"]}
+        # Gõ khác hoa / thường thì dùng lại tên phòng đã có, để không đếm thành hai phòng ban
+        phong_ban = next((nv["phong_ban"] for nv in ds.values()
+                          if nv.get("phong_ban", "").casefold() == phong_ban.casefold() != ""), phong_ban)
+        ds[ma] = {"ten": ten, "pin": bam_pin(pin) if pin else cu["pin"],
+                  "phong_ban": phong_ban or (cu or {}).get("phong_ban", "")}
         _ghi_json(path, ds)
     _sai_pin.pop(ma, None)
     return True, f"✅ Đã {'cập nhật' if cu else 'thêm'} nhân viên {ma} – {ten}."
